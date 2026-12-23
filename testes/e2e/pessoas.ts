@@ -73,13 +73,14 @@ export const test = base.extend<Fixtures>({
       const page = await contexto.newPage();
       page.on('pageerror', erro => erros.push(`${nome}: ${erro.message}`));
       page.on('console', mensagem => {
-        if (mensagem.type() === 'error') erros.push(`${nome}: ${mensagem.text()}`);
+        if (mensagem.type() === 'error') erros.push(`${nome}: ${mensagem.text()} (${mensagem.location().url})`);
       });
       return new Pessoa(nome, page);
     });
 
+    // Antes de fechar os navegadores: depois disso o Playwright já teria descartado a gravação do teste.
+    if (!toleraErros) expect.soft(erros, 'erros no console').toEqual([]);
     await Promise.all(contextos.map(contexto => contexto.close()));
-    if (!toleraErros) expect(erros, 'erros no console').toEqual([]);
   },
 });
 
