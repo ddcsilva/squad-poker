@@ -4,11 +4,11 @@ import { DatePipe } from '@angular/common';
 
 import { routes } from './app.routes';
 import { environment } from '../environments/environment';
-import { provideFirebase } from './core/firebase/firebase';
-import { SALA_REPOSITORY } from './core/repositories/sala-repository.token';
-import { FirestoreSalaRepository } from './core/repositories/firestore-sala.repository';
-import { USUARIO_REPOSITORY } from './core/repositories/usuario-repository.token';
-import { LocalStorageUsuarioRepository } from './core/repositories/local-storage-usuario.repository';
+import { provideFirebase } from '@core/firebase/firebase';
+import { SALA_REPOSITORY } from '@domain/sala/sala-repository.token';
+import { FirestoreSalaRepository } from '@domain/sala/firestore-sala-repository';
+import { USUARIO_REPOSITORY } from '@core/sessao/usuario-repository.token';
+import { LocalStorageUsuarioRepository } from '@core/sessao/local-storage-usuario-repository';
 import { provideServiceWorker } from '@angular/service-worker';
 
 export const appConfig: ApplicationConfig = {
