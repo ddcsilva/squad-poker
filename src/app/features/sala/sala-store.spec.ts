@@ -64,6 +64,28 @@ describe('SalaStore', () => {
     expect(ana.participantes()[1].votou).toBe(false);
   });
 
+  it('recupera o próprio voto ao reabrir a sala', async () => {
+    await bruno.votar('8');
+    await estavel();
+    const reaberta = await abrirComo('bruno');
+    expect(reaberta.meuVoto()).toBe('8');
+
+    await reaberta.votar('13');
+    expect(reaberta.meuVoto()).toBe('13');
+  });
+
+  it('volta a mostrar o voto gravado quando a troca de carta falha', async () => {
+    vi.spyOn(console, 'error').mockReturnValue();
+    await bruno.votar('8');
+    await estavel();
+    repositorio.proximaFalha = new OperacaoInvalidaError('A sala mudou.');
+    await bruno.votar('13');
+    await estavel();
+
+    expect(bruno.meuVoto()).toBe('8');
+    expect(TestBed.inject(Avisos).visiveis()).toMatchObject([{ texto: 'A sala mudou.' }]);
+  });
+
   it('mostra a todos a pontuação escolhida pelo moderador', async () => {
     await votarERevelar();
     await ana.definirPontuacao('13');

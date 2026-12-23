@@ -7,6 +7,7 @@ import {
   doc,
   DocumentReference,
   DocumentSnapshot,
+  getDoc,
   getDocs,
   onSnapshot,
   Query,
@@ -49,8 +50,8 @@ export class FirestoreSalaRepository implements SalaRepository {
     );
   }
 
-  observarMeuVoto(codigo: string, ciclo: number, uid: string): Observable<string | undefined> {
-    return observar(this.refVoto(codigo, ciclo, uid)).pipe(map(voto => voto.data()?.['valor']));
+  lerMeuVoto(codigo: string, ciclo: number, uid: string): Promise<string | undefined> {
+    return traduzirErros(async () => (await getDoc(this.refVoto(codigo, ciclo, uid))).data()?.['valor']);
   }
 
   observarVotos(codigo: string, ciclo: number): Observable<Record<string, string>> {

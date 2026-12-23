@@ -68,12 +68,21 @@ export class SalaStore {
     },
   });
 
-  private readonly meuVotoRemoto = rxResource({
+  /**
+   * Carta escolhida nesta aba, mostrada antes da resposta do servidor. O próprio voto não é acompanhado
+   * no Firestore de propósito: ao ouvir um documento que ainda não existe, o cache guarda a ausência e,
+   * com várias pessoas votando ao mesmo tempo, podia descartar o voto recém-gravado como antigo.
+   */
+  private readonly escolha = signal<{ ciclo: number; carta: string | undefined } | undefined>(undefined);
+  private readonly jaVotei = computed(() => !!this.eu()?.votou);
+
+  /** Depois de recarregar a página, a escolha está só no servidor. */
+  private readonly votoGravado = resource({
     params: () => {
       const votacao = this.votacao();
-      return votacao && { ...votacao, uid: this.uid.value()! };
+      return this.jaVotei() && this.escolha()?.ciclo !== votacao?.ciclo ? votacao : undefined;
     },
-    stream: ({ params: { codigo, ciclo, uid } }) => this.repositorio.observarMeuVoto(codigo, ciclo, uid),
+    loader: ({ params: { codigo, ciclo } }) => this.repositorio.lerMeuVoto(codigo, ciclo, this.uid.value()!),
   });
 
   private readonly votosRevelados = rxResource({
@@ -102,7 +111,11 @@ export class SalaStore {
 
   readonly eu = computed(() => this.participantes().find(({ id }) => id === valorDe(this.uid)));
   readonly souDono = computed(() => !!this.sala() && this.sala()?.donoId === valorDe(this.uid));
-  readonly meuVoto = computed(() => (this.eu()?.votou ? valorDe(this.meuVotoRemoto) : undefined));
+  readonly meuVoto = computed(() => {
+    const escolha = this.escolha();
+    if (escolha && escolha.ciclo === this.votacao()?.ciclo) return escolha.carta;
+    return this.jaVotei() ? valorDe(this.votoGravado) : undefined;
+  });
 
   readonly votantes = computed(() => this.participantes().filter(({ tipo }) => tipo === 'participante'));
   readonly faltamVotar = computed(() => this.votantes().filter(({ votou }) => !votou));
@@ -160,10 +173,13 @@ export class SalaStore {
     if (!votacao || eu?.tipo !== 'participante') return;
 
     const valor = this.meuVoto() === carta ? undefined : carta;
+    this.escolha.set({ ciclo: votacao.ciclo, carta: valor });
     navigator.vibrate?.(valor ? 50 : 30);
     try {
       await this.repositorio.votar(votacao.codigo, votacao.ciclo, eu.id, valor);
     } catch (erro) {
+      // Volta a valer o voto que está gravado.
+      this.escolha.set(undefined);
       this.avisarErro(erro);
     }
   }

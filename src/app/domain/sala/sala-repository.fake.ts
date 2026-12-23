@@ -26,8 +26,8 @@ export class SalaRepositoryFake implements SalaRepository {
     return this.observar(codigo, ({ participantes }) => participantes.map(participante => ({ ...participante })));
   }
 
-  observarMeuVoto(codigo: string, ciclo: number, uid: string): Observable<string | undefined> {
-    return this.observar(codigo, ({ votos }) => votos.get(ciclo)?.[uid]);
+  async lerMeuVoto(codigo: string, ciclo: number, uid: string): Promise<string | undefined> {
+    return this.buscar(codigo).votos.get(ciclo)?.[uid];
   }
 
   observarVotos(codigo: string, ciclo: number): Observable<Record<string, string>> {

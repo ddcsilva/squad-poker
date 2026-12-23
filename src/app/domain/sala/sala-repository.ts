@@ -20,7 +20,8 @@ export abstract class SalaRepository {
   abstract observarSala(codigo: string): Observable<Sala>;
   /** Na ordem em que entraram. */
   abstract observarParticipantes(codigo: string): Observable<Participante[]>;
-  abstract observarMeuVoto(codigo: string, ciclo: number, uid: string): Observable<string | undefined>;
+  /** O próprio voto, legível antes da revelação. Os dos outros, só depois. */
+  abstract lerMeuVoto(codigo: string, ciclo: number, uid: string): Promise<string | undefined>;
   /** Votos por participante. Só pode ser lido depois da revelação. */
   abstract observarVotos(codigo: string, ciclo: number): Observable<Record<string, string>>;
   abstract observarRodadas(codigo: string): Observable<Rodada[]>;
