@@ -22,12 +22,12 @@ import {
   waitForPendingWrites,
   writeBatch,
 } from 'firebase/firestore';
-import { filter, map, Observable } from 'rxjs';
+import { combineLatest, filter, map, Observable } from 'rxjs';
 import { DecisaoPausa, decidirPausa, RegistroPausa, tipoDePedido } from './pausa';
 import { conferirEdicao, EdicaoPontuacao } from './pontuacao';
 import { escolherCor } from './cores';
 import { OperacaoInvalidaError, SalaEncerradaError, SalaNaoEncontradaError } from './sala-errors';
-import type { ResultadoDaRodada, SalaRepository } from './sala-repository';
+import type { DestinoDaRodada, Historico, ResultadoDaRodada, SalaRepository } from './sala-repository';
 import { Identificacao, Participante, Rodada, Sala, VotoDaRodada } from './sala.model';
 
 const LIMITE_ESPERA_VOTO_MS = 5000;
@@ -45,6 +45,7 @@ const LIMITE_ESPERA_VOTO_MS = 5000;
  *     votacoes/{ciclo}/pausas/atual
  *       comprovantes/{uid}
  *     rodadas/{numero}
+ *     refinamentos/{numero}
  */
 @Service()
 export class FirestoreSalaRepository implements SalaRepository {
@@ -70,10 +71,16 @@ export class FirestoreSalaRepository implements SalaRepository {
     );
   }
 
-  observarRodadas(codigo: string): Observable<Rodada[]> {
-    return observar(collection(this.refSala(codigo), 'rodadas')).pipe(
-      map(({ docs }) => docs.map(lerRodada).sort((a, b) => a.numero - b.numero))
-    );
+  observarRodadas(codigo: string): Observable<Historico> {
+    const sala = this.refSala(codigo);
+    return combineLatest({
+      concluidas: observar(collection(sala, 'rodadas')).pipe(
+        map(({ docs }) => docs.map(lerRodada).sort((a, b) => a.numero - b.numero))
+      ),
+      aRefinar: observar(collection(sala, 'refinamentos')).pipe(
+        map(({ docs }) => docs.sort((a, b) => Number(b.id) - Number(a.id)).map(item => item.get('descricao') as string))
+      ),
+    });
   }
 
   observarPausa(codigo: string, ciclo: number): Observable<RegistroPausa | undefined> {
@@ -144,7 +151,9 @@ export class FirestoreSalaRepository implements SalaRepository {
     return comServidor(() =>
       runTransaction(this.firestore, async tx => {
         const mudanca = decidirPausa(lerPausa(await tx.get(ref)), tentativa, decisao);
-        tx.update(ref, mudanca.estado === 'ativa' ? { ...mudanca, inicio: serverTimestamp() } : mudanca);
+        if (mudanca.estado === 'ativa') tx.update(ref, { ...mudanca, inicio: serverTimestamp() });
+        else if (mudanca.estado === 'encerrada') tx.update(ref, { ...mudanca, encerradaEm: serverTimestamp() });
+        else tx.update(ref, mudanca);
       })
     );
   }
@@ -236,18 +245,29 @@ export class FirestoreSalaRepository implements SalaRepository {
     );
   }
 
-  iniciarRodada(codigo: string, descricao: string, resultado: ResultadoDaRodada): Promise<void> {
-    return this.moderar(codigo, 'revelada', (transacao, ref, sala) => {
-      this.arquivar(transacao, ref, sala, resultado);
-      transacao.update(ref, {
-        descricao,
-        status: 'votando',
-        rodada: sala.rodada + 1,
-        ciclo: sala.ciclo + 1,
-        pontuacaoFinal: '',
-        ajustePontuacao: deleteField(),
-      });
-    });
+  iniciarRodada(codigo: string, descricao: string, destino: DestinoDaRodada): Promise<void> {
+    return comServidor(() =>
+      this.alterar(codigo, async (transacao, ref, sala) => {
+        if (sala.status !== 'revelada' || sala.ciclo !== destino.ciclo) {
+          throw new OperacaoInvalidaError('A votação mudou. Confira a história atual.');
+        }
+        if (destino.tipo === 'refinar') {
+          const voto = await transacao.get(this.refVoto(codigo, sala.ciclo, destino.participanteComDuvida));
+          if (voto.get('valor') !== '?') throw new OperacaoInvalidaError('Confira as dúvidas da rodada.');
+          transacao.set(doc(ref, 'refinamentos', String(sala.rodada)), { descricao: sala.descricao });
+        } else {
+          this.arquivar(transacao, ref, sala, destino.resultado);
+        }
+        transacao.update(ref, {
+          descricao,
+          status: 'votando',
+          rodada: sala.rodada + 1,
+          ciclo: sala.ciclo + 1,
+          pontuacaoFinal: '',
+          ajustePontuacao: deleteField(),
+        });
+      })
+    );
   }
 
   encerrar(codigo: string, resultado: ResultadoDaRodada | undefined): Promise<void> {
@@ -334,7 +354,14 @@ function lerPausa(documento: DocumentSnapshot): RegistroPausa | undefined {
   const dados = documento.data();
   if (!dados) return undefined;
   const { tentativa, estado, total, minutos, inicio } = dados;
-  return { tentativa, estado, total, minutos, inicio: (inicio as Timestamp).toMillis() };
+  return {
+    tentativa,
+    estado,
+    total,
+    minutos,
+    inicio: (inicio as Timestamp).toMillis(),
+    encerradaEm: dados['encerradaEm']?.toMillis(),
+  };
 }
 
 function observar(ref: DocumentReference): Observable<DocumentSnapshot>;

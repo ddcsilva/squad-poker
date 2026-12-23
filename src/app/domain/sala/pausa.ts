@@ -10,6 +10,8 @@ export interface RegistroPausa {
   total: number;
   /** Hora do servidor, em milissegundos. A aprovação reinicia o relógio. */
   inicio: number;
+  /** Apenas para encerramento antecipado. */
+  encerradaEm?: number;
   minutos: 0 | DuracaoPausa;
 }
 

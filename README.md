@@ -31,6 +31,14 @@ Se o moderador recusar ou o prazo expirar, o baralho volta a ficar disponível. 
 
 Pedir uma pausa ou decidir exige conexão. Se a internet cair durante o intervalo, o tempo exibido é aproximado até a reconexão. Escolher ☕ no editor da pontuação final continua sendo possível e não inicia um intervalo.
 
+O aviso de retorno toca uma vez ao fim do intervalo, inclusive se o moderador antecipar a volta. No cronômetro, cada pessoa pode testar ou desligar o som. A preferência fica salva no navegador. Se o áudio estiver bloqueado, toque em **Ativar som**. O aviso também funciona em outra aba quando o navegador permite. Se a aba for suspensa ou a tela bloqueada, o som pode não tocar.
+
+### Esclarecer dúvidas e refinar uma história
+
+A carta **?** fica em segredo até a revelação. A sala mostra quantas pessoas têm dúvidas. Se uma carta numérica vencer sem empate, ela continua sendo a sugestão. Quando todos escolhem **?**, o time recebe um convite para conversar.
+
+O moderador pode seguir com o resultado, usar **Votar de novo** para repetir a votação ou escolher **Refinar e trocar** se houver uma dúvida. Nessa última opção, ele informa a próxima história e confirma a troca. O título anterior fica na seção **A refinar** do histórico e do PDF. Os votos e ajustes dessa rodada não entram no histórico nem nos totais. A numeração das rodadas segue a ordem em que foram abertas.
+
 ### Ajustar a pontuação
 
 Depois de revelar os votos, o moderador pode tocar no lápis da carta final, escolher uma carta ou digitar um número de 0 a 100 com até duas casas decimais. Números fora do baralho geram um aviso e podem ser salvos. A alteração só entra em vigor ao selecionar **Salvar**.
@@ -105,6 +113,7 @@ salas/{codigo}
 │   ├── votos/{uid}
 │   └── pausas/atual
 │       └── comprovantes/{uid}
+├── refinamentos/{numero}
 └── rodadas/{numero}
 relogios/{uid}
 ```

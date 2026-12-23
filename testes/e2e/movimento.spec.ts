@@ -51,14 +51,12 @@ test('trocar e retirar a carta durante a confirmação não deixa marcas da esco
   await expect(ana.page.locator('.progresso-completo')).toHaveCount(0);
 });
 
-test('só a lista que estava aberta acompanha o giro, e o consenso destaca o selo mesmo sem pontuação', async ({
-  pessoa,
-}) => {
+test('só a lista que estava aberta acompanha o giro, e o consenso numérico destaca o selo', async ({ pessoa }) => {
   const ana = await pessoa('Ana');
   const bruno = await pessoa('Bruno', { viewport: { width: 390, height: 844 }, hasTouch: true });
   await bruno.entrar(await ana.criarSala());
-  await ana.votar('Não sei estimar');
-  await bruno.carta('Não sei estimar').tap();
+  await ana.votar('8');
+  await bruno.carta('8').tap();
   await bruno.clicar('Pessoas (2)');
   await expect(bruno.participantes.getByRole('img')).toHaveCount(0);
   await expect(ana.page.getByText('Todos votaram', { exact: true })).toBeVisible();
@@ -68,7 +66,7 @@ test('só a lista que estava aberta acompanha o giro, e o consenso destaca o sel
   await expect(cartas.first()).toHaveCSS('animation-name', 'virar');
   await expect(cartas.last()).toHaveCSS('animation-delay', '0.035s');
   await expect(cartas.last()).toHaveCSS('animation-duration', '0.32s');
-  await expect(ana.pontuacao).toHaveAccessibleDescription('Sem pontuação');
+  await expect(ana.pontuacao).toHaveAccessibleDescription('8');
   const selo = ana.page.getByText('Consenso do time').locator('..');
   await expect.poll(() => selo.evaluate(el => getComputedStyle(el, '::before').animationName)).toBe('pulso-consenso');
   await ana.pontuacao.click();

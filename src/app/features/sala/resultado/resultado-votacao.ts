@@ -2,7 +2,7 @@ import { Component, computed, input, signal } from '@angular/core';
 import { descreverAjuste } from '@domain/sala/pontuacao';
 import { Dialogo } from '@shared/ui/dialogo/dialogo';
 import { AjustePontuacao, VotoDaRodada } from '@domain/sala/sala.model';
-import { apurar, descreverApuracao, ehConsenso } from '@domain/sala/votacao';
+import { apurar, descreverApuracao, descreverDuvidas, ehConsenso } from '@domain/sala/votacao';
 import { CartaPoker } from '@shared/ui/carta-poker/carta-poker';
 import { ValorCarta } from '@shared/ui/carta-poker/valor-carta';
 import { Icone } from '@shared/ui/icone/icone';
@@ -29,6 +29,7 @@ export class ResultadoVotacao {
   private readonly apuracao = computed(() => apurar(this.votos().map(({ valor }) => valor)));
   protected readonly maisVotadas = computed(() => this.apuracao().maisVotadas);
   protected readonly resumo = computed(() => descreverApuracao(this.apuracao()));
+  protected readonly duvidas = computed(() => descreverDuvidas(this.apuracao()));
   protected readonly consenso = computed(() => ehConsenso(this.apuracao()));
 
   protected readonly barras = computed(() => {

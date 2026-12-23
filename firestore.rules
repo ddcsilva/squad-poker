@@ -216,7 +216,8 @@ service cloud.firestore {
         function transicaoPausa(antes, depois) {
           return pedidoPendente(antes) && (aderir(antes, depois) || decidir(antes, depois))
             || pausaAtiva(antes) && ehDono() && depois.estado == 'encerrada'
-              && depois.diff(antes).affectedKeys().hasOnly(['estado'])
+              && depois.diff(antes).affectedKeys().hasOnly(['estado', 'encerradaEm'])
+              && depois.get('encerradaEm', request.time) == request.time
             || pausaTerminou(antes) && abrirPedido(depois, antes.tentativa + 1);
         }
 
@@ -262,6 +263,19 @@ service cloud.firestore {
           && participanteDepois().tipo == 'participante'
           && participanteDepois().cicloVotado == sala().ciclo;
         allow delete: if autenticado() && request.auth.uid == uid && cicloAtual('votando') && podeVotar(ciclo);
+      }
+
+      // Uma história a refinar só existe junto com a troca de rodada, sem copiar o resultado.
+      match /refinamentos/{numero} {
+        allow read: if autenticado();
+        allow create: if ehDono()
+          && sala().status == 'revelada'
+          && numero == string(sala().rodada)
+          && salaDepois().status == 'votando'
+          && salaDepois().rodada == sala().rodada + 1
+          && request.resource.data.keys().hasOnly(['descricao'])
+          && request.resource.data.descricao == sala().descricao
+          && !existsAfter(/databases/$(database)/documents/salas/$(codigo)/rodadas/$(numero));
       }
 
       match /rodadas/{numero} {

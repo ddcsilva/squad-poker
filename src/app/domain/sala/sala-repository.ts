@@ -5,6 +5,15 @@ import { DecisaoPausa, RegistroPausa } from './pausa';
 import { EdicaoPontuacao } from './pontuacao';
 import { Identificacao, Participante, Rodada, Sala, VotoDaRodada } from './sala.model';
 
+export interface Historico {
+  concluidas: Rodada[];
+  aRefinar: string[];
+}
+
+export type DestinoDaRodada = { ciclo: number } & (
+  { tipo: 'concluir'; resultado: ResultadoDaRodada } | { tipo: 'refinar'; participanteComDuvida: string }
+);
+
 /** O que vai para o histórico junto com o que a sala já guarda. */
 export interface ResultadoDaRodada {
   votos: VotoDaRodada[];
@@ -26,7 +35,7 @@ export abstract class SalaRepository {
   abstract lerMeuVoto(codigo: string, ciclo: number, uid: string): Promise<string | undefined>;
   /** Votos por participante. Só pode ser lido depois da revelação. */
   abstract observarVotos(codigo: string, ciclo: number): Observable<Record<string, string>>;
-  abstract observarRodadas(codigo: string): Observable<Rodada[]>;
+  abstract observarRodadas(codigo: string): Observable<Historico>;
   abstract observarPausa(codigo: string, ciclo: number): Observable<RegistroPausa | undefined>;
   abstract observarComprovante(codigo: string, ciclo: number, uid: string): Observable<number | undefined>;
   abstract horaServidor(uid: string): Promise<number>;
@@ -43,7 +52,7 @@ export abstract class SalaRepository {
   abstract revelar(codigo: string): Promise<void>;
   abstract votarDeNovo(codigo: string): Promise<void>;
   abstract definirPontuacao(codigo: string, edicao: EdicaoPontuacao): Promise<void>;
-  abstract iniciarRodada(codigo: string, descricao: string, resultado: ResultadoDaRodada): Promise<void>;
+  abstract iniciarRodada(codigo: string, descricao: string, destino: DestinoDaRodada): Promise<void>;
   /** Guarda a rodada em andamento no histórico quando os votos já foram revelados. */
   abstract encerrar(codigo: string, resultado: ResultadoDaRodada | undefined): Promise<void>;
 }

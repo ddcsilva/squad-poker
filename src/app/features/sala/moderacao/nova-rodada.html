@@ -1,6 +1,17 @@
-<app-dialogo #dialogo titulo="Nova rodada" (fechou)="fechou.emit()">
+<app-dialogo
+  #dialogo
+  [titulo]="refinar() ? 'Refinar e trocar de história' : 'Nova rodada'"
+  [bloqueado]="formulario().submitting()"
+  (fechou)="fechou.emit()">
   <form [formRoot]="formulario">
-    <p class="mb-5 text-texto-suave">O resultado atual vai para o histórico e a votação recomeça.</p>
+    @if (refinar()) {
+      <p class="mb-5 text-texto-suave">
+        <strong class="font-medium wrap-anywhere text-texto">{{ anterior?.descricao }}</strong> ficará em
+        <strong>A refinar</strong> no histórico e no PDF. Os votos e a pontuação desta rodada não serão contabilizados.
+      </p>
+    } @else {
+      <p class="mb-5 text-texto-suave">O resultado atual vai para o histórico e a votação recomeça.</p>
+    }
     <app-campo-texto
       rotulo="O que o time vai estimar agora?"
       exemplo="Ex.: Recuperar senha"
@@ -8,9 +19,13 @@
     @if (falha()) {
       <p class="mt-3 text-perigo-texto" role="alert">{{ falha() }}</p>
     }
-    <div class="mt-6 flex flex-wrap justify-end gap-3">
-      <button appBotao="secundario" type="button" (click)="dialogo.fechar()">Cancelar</button>
-      <button appBotao type="submit" [ocupado]="formulario().submitting()">Iniciar rodada</button>
+    <div class="mt-6 flex flex-wrap justify-end gap-3 max-[380px]:flex-col max-[380px]:[&>button]:w-full">
+      <button appBotao="secundario" type="button" [disabled]="formulario().submitting()" (click)="dialogo.fechar()">
+        Cancelar
+      </button>
+      <button appBotao type="submit" [ocupado]="formulario().submitting()">
+        {{ refinar() ? 'Confirmar troca' : 'Iniciar rodada' }}
+      </button>
     </div>
   </form>
 </app-dialogo>

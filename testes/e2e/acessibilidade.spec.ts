@@ -60,6 +60,20 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await conferir(page, 'rodada concluída');
 
     await ana.abrirPagina('Votação atual');
+    await Promise.all([ana.votar('Não sei estimar'), bruno.votar('8')]);
+    await expect(page.getByText('Todos votaram', { exact: true })).toBeVisible();
+    await ana.clicar('Revelar votos');
+    await expect(page.getByText('Refinar e trocar')).toBeVisible();
+    await conferir(page, 'resultado com dúvida');
+    await ana.clicar('Refinar e trocar');
+    await conferir(page, 'refinar e trocar');
+    await ana.dialogo.getByRole('textbox').fill('Recuperar por SMS');
+    await ana.clicar('Confirmar troca');
+    await expect(page.getByRole('heading', { name: 'Rodada 3' })).toBeVisible();
+    await ana.abrirPagina('Histórico');
+    await expect(page.getByRole('region', { name: 'A refinar' })).toBeVisible();
+    await conferir(page, 'histórico com pendências');
+    await ana.abrirPagina('Votação atual');
     await ana.clicar('Copiar convite');
     await conferir(page, 'aviso');
     await ana.clicar('Encerrar sala');

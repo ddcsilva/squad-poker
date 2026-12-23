@@ -173,7 +173,8 @@ export class SalaStore {
     return erro ? mensagemDoErro(erro) : undefined;
   });
 
-  readonly rodadas = computed(() => valorDe(this.rodadasRemotas) ?? []);
+  readonly rodadas = computed(() => valorDe(this.rodadasRemotas)?.concluidas ?? []);
+  readonly aRefinar = computed(() => valorDe(this.rodadasRemotas)?.aRefinar ?? []);
   readonly rodadasCarregadas = computed(() => this.rodadasRemotas.hasValue());
   readonly erroRodadas = computed(() => {
     const erro = this.rodadasRemotas.error();
@@ -341,12 +342,30 @@ export class SalaStore {
     await this.gravar(codigo => this.repositorio.definirPontuacao(codigo, edicao));
   }
 
-  /** Guarda a rodada atual no histórico e começa outra. Falha com erro, para o formulário mostrar o motivo. */
-  iniciarRodada(descricao: string): Promise<void> {
+  readonly podeRefinar = computed(
+    () =>
+      this.souDono() &&
+      this.sala()?.status === 'revelada' &&
+      this.votosCarregados() &&
+      this.votosDaRodada().some(voto => voto.valor === '?')
+  );
+
+  iniciarRodada(descricao: string, refinar = false, ciclo = this.sala()?.ciclo): Promise<void> {
     return this.gravar(codigo => {
       const resultado = this.resultado();
       if (!resultado) throw new OperacaoInvalidaError('Os votos ainda estão carregando. Tente de novo.');
-      return this.repositorio.iniciarRodada(codigo, descricao, resultado);
+      if (!ciclo || ciclo !== this.sala()?.ciclo || !this.souDono())
+        throw new OperacaoInvalidaError('Confira a rodada atual.');
+      if (refinar) {
+        const duvida = resultado.votos.find(voto => voto.valor === '?');
+        if (!duvida || !this.podeRefinar()) throw new OperacaoInvalidaError('Confira as dúvidas da rodada.');
+        return this.repositorio.iniciarRodada(codigo, descricao, {
+          tipo: 'refinar',
+          ciclo,
+          participanteComDuvida: duvida.participanteId,
+        });
+      }
+      return this.repositorio.iniciarRodada(codigo, descricao, { tipo: 'concluir', ciclo, resultado });
     });
   }
 

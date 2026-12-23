@@ -48,7 +48,13 @@
         }
       </div>
     }
-    @if (consenso()) {
+    @if (duvidas(); as mensagem) {
+      <p
+        class="mb-1.5 inline-flex items-center gap-1.5 rounded-xl bg-nevoa px-2.5 py-1 text-sm font-medium text-marca-texto">
+        <app-icone nome="info" />
+        {{ mensagem }}
+      </p>
+    } @else if (consenso()) {
       <p
         class="consenso-pulso mb-2 inline-flex items-center gap-1 rounded-full bg-sucesso-suave px-2.5 py-0.5 text-xs font-medium text-sucesso">
         <app-icone nome="certo" />

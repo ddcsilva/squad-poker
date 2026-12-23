@@ -39,9 +39,16 @@ export function apurar(votos: readonly string[]): Apuracao {
   };
 }
 
+export function descreverDuvidas({ distribuicao }: Apuracao): string {
+  const total = distribuicao.find(item => item.carta === '?')?.votos;
+  if (!total) return '';
+  return total === 1 ? '1 pessoa tem dúvida' : `${total} pessoas têm dúvidas`;
+}
+
 /** Resume o resultado em uma frase. */
 export function descreverApuracao({ total, distribuicao, maisVotadas }: Apuracao): string {
   if (!total) return 'Ninguém votou nesta rodada.';
+  if (distribuicao.length === 1 && maisVotadas[0] === '?') return 'Vamos esclarecer a história antes de estimar?';
   if (maisVotadas.length > 1)
     return `Empate entre ${emLista(maisVotadas.map(cartaPorExtenso))}. Vale conversar e votar de novo.`;
 
@@ -52,9 +59,9 @@ export function descreverApuracao({ total, distribuicao, maisVotadas }: Apuracao
   return `A carta mais votada foi ${carta}, com ${votos} de ${total} votos.`;
 }
 
-/** Verdadeiro quando pelo menos duas pessoas votaram e escolheram a mesma carta. */
+/** Verdadeiro quando pelo menos duas pessoas escolheram a mesma carta sem sinalizar dúvida. */
 export function ehConsenso(apuracao: Apuracao): boolean {
-  return apuracao.total >= 2 && apuracao.distribuicao.length === 1;
+  return apuracao.total >= 2 && apuracao.distribuicao.length === 1 && apuracao.maisVotadas[0] !== '?';
 }
 
 /** Soma pontuações numéricas (aceitando vírgula ou ponto) e ignora cartas especiais ou vazias. */

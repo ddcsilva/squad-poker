@@ -3,7 +3,7 @@
 }
 
 .relogio {
-  width: clamp(11rem, min(78vw, 100dvh - 19rem), 34rem);
+  width: clamp(11rem, min(78vw, 100dvh - 21rem), 34rem);
 }
 
 @media (height < 36rem) {
@@ -11,7 +11,7 @@
     font-size: 1.25rem;
     line-height: 1.4;
   }
-  .intervalo app-icone {
+  .intervalo h2 app-icone {
     font-size: 1.5rem;
   }
 }
@@ -19,7 +19,7 @@
 /* Em celulares deitados, a descrição e o botão ficam ao lado do relógio. */
 @media (height <= 30rem) and (width >= 32rem) {
   .intervalo {
-    grid-template-rows: 1fr 1fr;
+    grid-template-rows: auto auto;
     grid-template-columns: 1fr 1fr;
     align-self: center;
     width: min(100%, 50rem);

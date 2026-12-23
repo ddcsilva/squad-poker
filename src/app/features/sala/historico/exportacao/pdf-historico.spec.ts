@@ -39,6 +39,21 @@ describe('PDF do histórico', () => {
     expect(conteudo).toContain('Justificativa: Reuso do login');
   });
 
+  it('exporta só os títulos a refinar, inclusive sem rodadas concluídas', () => {
+    const pendentes = ['Acesso externo', 'Recuperar senha'];
+    const lista = gerarPdf([], SALA, undefined, pendentes).output();
+    expect(lista).toContain('A refinar');
+    expect(lista).toContain('Acesso externo');
+    expect(lista).not.toContain('Participante');
+    expect(lista).not.toContain('Total:');
+    const misto = gerarPdf([rodada(2)], SALA, undefined, pendentes).output();
+    expect(misto).toContain('1 rodada');
+    expect(misto).toContain('Total: 5 pts');
+    expect(misto).toContain('Recuperar senha');
+    const longos = Array.from({ length: 40 }, (_, i) => 'História '.repeat(20) + i);
+    expect(gerarPdf([], SALA, undefined, longos).getNumberOfPages()).toBeGreaterThan(1);
+  });
+
   it('continua em outra página quando as rodadas não cabem', () => {
     expect(gerarPdf([rodada(1)], SALA).getNumberOfPages()).toBe(1);
     expect(

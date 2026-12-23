@@ -16,6 +16,7 @@ import { recuperarFoco } from '@shared/foco/recuperar-foco';
 import { Botao } from '@shared/ui/botao/botao';
 import { Dialogo } from '@shared/ui/dialogo/dialogo';
 import { Icone } from '@shared/ui/icone/icone';
+import { SomPausa } from './som-pausa';
 import { SalaStore } from '../sala-store';
 
 @Component({
@@ -25,6 +26,7 @@ import { SalaStore } from '../sala-store';
   templateUrl: './pausa.html',
 })
 export class Pausa {
+  protected readonly som = inject(SomPausa);
   protected readonly store = inject(SalaStore);
   protected readonly conexao = inject(Conexao);
   protected readonly duracoes: readonly DuracaoPausa[] = [5, 10, 15];

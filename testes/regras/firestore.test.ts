@@ -415,6 +415,7 @@ describe('pausa para café', () => {
     await assertSucceeds(updateDoc(pausa(ana), aprovar(10)));
     await assertFails(updateDoc(pausa(ana), aprovar(10)));
     await assertFails(updateDoc(pausa(bruno), { estado: 'encerrada' }));
+    await assertFails(updateDoc(pausa(ana), { estado: 'encerrada', encerradaEm: Timestamp.fromMillis(1) }));
     await assertFails(recusar());
     await assertFails(pedir(ana, 'ana', 2));
     await assertSucceeds(updateDoc(pausa(ana), { estado: 'encerrada' }));
@@ -453,6 +454,30 @@ describe('rodada', () => {
     await assertFails(setDoc(doc(bruno, SALA, 'rodadas/1'), rodada()));
     await assertFails(setDoc(doc(ana, SALA, 'rodadas/2'), rodada()));
     await assertSucceeds(setDoc(doc(ana, SALA, 'rodadas/1'), rodada()));
+  });
+
+  it('registra somente o título a refinar junto com a nova rodada, pelo moderador', async () => {
+    const titulo = { descricao: 'Login com Google' };
+    const ref = doc(ana, SALA, 'refinamentos/1');
+    const trocar = (db: Firestore, dados = {}, duplicar = false) => {
+      const lote = writeBatch(db);
+      lote.set(doc(db, SALA, 'refinamentos/1'), { ...titulo, ...dados });
+      lote.update(doc(db, SALA), { status: 'votando', rodada: 2, ciclo: 2, descricao: 'Nova história' });
+      if (duplicar) lote.set(doc(db, SALA, 'rodadas/1'), rodada());
+      return lote.commit();
+    };
+    await votar(bruno, 'bruno', '?');
+    await assertFails(trocar(ana));
+    await updateDoc(doc(ana, SALA), { status: 'revelada' });
+    await assertFails(setDoc(ref, titulo));
+    await assertFails(trocar(bruno));
+    await assertFails(trocar(ana, { votos: [] }));
+    await assertFails(trocar(ana, { descricao: 'Troca indevida' }));
+    await assertFails(trocar(ana, {}, true));
+    await assertSucceeds(trocar(ana));
+    expect((await getDoc(doc(bruno, SALA, 'refinamentos/1'))).data()).toEqual(titulo);
+    await assertFails(getDoc(doc(anonimo, SALA, 'refinamentos/1')));
+    await assertFails(deleteDoc(ref));
   });
 
   it('exige a mesma decisão e justificativa no histórico', async () => {

@@ -3,12 +3,14 @@
   aria-labelledby="titulo-historico">
   <div class="flex min-h-11 flex-wrap items-center justify-between gap-3">
     <div>
-      <h2 id="titulo-historico" class="text-lg font-medium">Rodadas concluídas</h2>
+      <h2 id="titulo-historico" class="text-lg font-medium">
+        {{ !recentes().length && store.aRefinar().length ? 'Histórico' : 'Rodadas concluídas' }}
+      </h2>
       @if (recentes().length) {
         <p class="text-sm text-texto-suave tabular-nums">{{ resumoTotal() }}</p>
       }
     </div>
-    @if (recentes().length) {
+    @if (recentes().length || store.aRefinar().length) {
       <button appBotao="secundario" type="button" [ocupado]="exportando()" (click)="exportar()">
         @if (!exportando()) {
           <app-icone nome="baixar" />
@@ -75,18 +77,42 @@
           </a>
         </li>
       } @empty {
-        <li class="py-12 text-center">
-          <span
-            class="mx-auto mb-3 grid size-12 place-items-center rounded-full bg-nevoa text-marca-texto"
-            aria-hidden="true">
-            <app-icone nome="cartas" class="text-xl" />
-          </span>
-          <p class="font-medium">Nenhuma rodada concluída</p>
-          <p class="mx-auto mt-1 max-w-sm text-sm text-texto-suave">
-            Quando o moderador iniciar a próxima rodada, o resultado desta aparece aqui.
-          </p>
-        </li>
+        @if (!store.aRefinar().length) {
+          <li class="py-12 text-center">
+            <span
+              class="mx-auto mb-3 grid size-12 place-items-center rounded-full bg-nevoa text-marca-texto"
+              aria-hidden="true">
+              <app-icone nome="cartas" class="text-xl" />
+            </span>
+            <p class="font-medium">Nenhuma rodada concluída</p>
+            <p class="mx-auto mt-1 max-w-sm text-sm text-texto-suave">
+              Quando o moderador iniciar a próxima rodada, o resultado desta aparece aqui.
+            </p>
+          </li>
+        } @else {
+          <li class="text-sm text-texto-suave">Nenhuma rodada concluída</li>
+        }
       }
     </ul>
+    @if (store.aRefinar().length) {
+      <section aria-labelledby="titulo-refinar" class="mt-5 border-t border-borda pt-5">
+        <h2 id="titulo-refinar" class="flex items-center gap-2 text-lg font-medium">
+          A refinar
+          <span class="rounded-full bg-nevoa px-2 text-sm text-marca-texto">{{ store.aRefinar().length }}</span>
+        </h2>
+        <ul class="mt-2 divide-y divide-borda">
+          @for (titulo of store.aRefinar(); track $index) {
+            <li class="flex items-center gap-3 py-3 font-medium">
+              <span
+                aria-hidden="true"
+                class="grid h-11 w-8 shrink-0 place-items-center rounded-md bg-nevoa text-lg text-marca-texto"
+                >?</span
+              >
+              <span class="min-w-0 wrap-anywhere">{{ titulo }}</span>
+            </li>
+          }
+        </ul>
+      </section>
+    }
   }
 </section>

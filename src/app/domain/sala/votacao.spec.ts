@@ -49,6 +49,14 @@ describe('descreverApuracao', () => {
 });
 
 describe('ehConsenso', () => {
+  it('não comemora quando todos têm dúvidas', () => {
+    const resultado = apurar(['?', '?']);
+    expect(ehConsenso(resultado)).toBe(false);
+    expect(descreverApuracao(resultado)).toContain('esclarecer');
+    expect(apurar(['8', '8', '?']).sugestao).toBe('8');
+    expect(apurar(['8', '?']).sugestao).toBe('');
+  });
+
   it('reconhece consenso apenas com 2 ou mais votos iguais', () => {
     expect(ehConsenso(apurar([]))).toBe(false);
     expect(ehConsenso(apurar(['5']))).toBe(false);

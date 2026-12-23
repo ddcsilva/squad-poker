@@ -10,12 +10,21 @@ import { carregarMarca, COR } from './identidade';
 const MARGEM = 20;
 const ALTURA_LINHA = 5.5;
 
-export async function baixarPdf(rodadas: readonly Rodada[], sala: Sala): Promise<void> {
-  const pdf = gerarPdf(rodadas, sala, await carregarMarca());
+export async function baixarPdf(
+  rodadas: readonly Rodada[],
+  sala: Sala,
+  aRefinar: readonly string[] = []
+): Promise<void> {
+  const pdf = gerarPdf(rodadas, sala, await carregarMarca(), aRefinar);
   baixarArquivo(pdf.output('blob'), `squad-poker-historico-${dataParaArquivo(new Date())}.pdf`);
 }
 
-export function gerarPdf(rodadas: readonly Rodada[], sala: Sala, marca?: HTMLCanvasElement): jsPDF {
+export function gerarPdf(
+  rodadas: readonly Rodada[],
+  sala: Sala,
+  marca?: HTMLCanvasElement,
+  aRefinar: readonly string[] = []
+): jsPDF {
   const pdf = new jsPDF();
   const largura = pdf.internal.pageSize.getWidth();
   const altura = pdf.internal.pageSize.getHeight();
@@ -95,6 +104,23 @@ export function gerarPdf(rodadas: readonly Rodada[], sala: Sala, marca?: HTMLCan
       didDrawPage: ({ cursor }) => {
         y = (cursor?.y ?? y) + 14;
       },
+    });
+  }
+
+  if (aRefinar.length) {
+    if (y + 32 > altura - MARGEM) {
+      pdf.addPage();
+      y = MARGEM;
+    }
+    autoTable(pdf, {
+      startY: y,
+      head: [['A refinar']],
+      body: aRefinar.map(titulo => [paraPdf(titulo) || 'História sem título legível']),
+      rowPageBreak: 'avoid',
+      theme: 'plain',
+      margin: MARGEM,
+      styles: { cellPadding: 3, fontSize: 10, textColor: COR.texto },
+      headStyles: { fillColor: COR.nevoa, textColor: COR.marca },
     });
   }
 

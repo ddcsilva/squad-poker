@@ -18,7 +18,7 @@
       class="max-sm:grow max-sm:px-2! sm:min-w-44"
       type="button"
       [disabled]="store.ocupado()"
-      (click)="criandoRodada.set(true)">
+      (click)="criandoRodada.set('nova')">
       <app-icone class="max-[360px]:hidden" nome="mais" />
       Nova rodada
     </button>
@@ -31,12 +31,22 @@
       <app-icone class="max-[360px]:hidden" nome="repetir" />
       Votar de novo
     </button>
+    @if (store.podeRefinar()) {
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        class="min-h-11 rounded-lg px-2 font-medium text-marca-texto hover:bg-nevoa max-sm:grow"
+        [disabled]="store.ocupado()"
+        (click)="criandoRodada.set('refinar')">
+        Refinar e trocar
+      </button>
+    }
   }
   <button
     appBotao="perigo-discreto"
     type="button"
     class="ms-auto max-sm:px-2!"
-    [class]="store.sala()?.status === 'revelada' ? 'max-[32rem]:w-full' : ''"
+    [class]="store.sala()?.status === 'revelada' && !store.podeRefinar() ? 'max-[32rem]:w-full' : ''"
     [disabled]="store.ocupado()"
     (click)="encerrar()">
     Encerrar sala
@@ -44,5 +54,5 @@
 </div>
 
 @if (criandoRodada()) {
-  <app-nova-rodada (fechou)="criandoRodada.set(false)" />
+  <app-nova-rodada [refinar]="criandoRodada() === 'refinar'" (fechou)="criandoRodada.set(undefined)" />
 }

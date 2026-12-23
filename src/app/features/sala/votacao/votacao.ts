@@ -14,7 +14,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { Conexao } from '@core/pwa/conexao';
 import { StatusSala } from '@domain/sala/sala.model';
-import { cartaPorExtenso, descreverApuracao } from '@domain/sala/votacao';
+import { cartaPorExtenso, descreverApuracao, descreverDuvidas } from '@domain/sala/votacao';
 import { recuperarFoco } from '@shared/foco/recuperar-foco';
 import { Botao } from '@shared/ui/botao/botao';
 import { Dialogo } from '@shared/ui/dialogo/dialogo';
@@ -93,7 +93,9 @@ export class Votacao {
     const sala = this.store.sala();
     if (sala?.status === 'votando') return `Rodada ${sala.rodada}: ${this.progresso()}.`;
     if (sala?.status === 'revelada' && this.store.votosCarregados()) {
-      return `Votos revelados. ${descreverApuracao(this.store.apuracao())}`;
+      const resultado = this.store.apuracao();
+      const duvidas = descreverDuvidas(resultado);
+      return `Votos revelados. ${duvidas ? duvidas + '. ' : ''}${descreverApuracao(resultado)}`;
     }
     return '';
   });

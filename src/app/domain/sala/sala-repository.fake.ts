@@ -2,8 +2,8 @@ import { filter, map, Observable, startWith, Subject } from 'rxjs';
 import { conferirEdicao, EdicaoPontuacao } from './pontuacao';
 import { DecisaoPausa, decidirPausa, RegistroPausa, tipoDePedido } from './pausa';
 import { CORES } from './cores';
-import { SalaEncerradaError, SalaNaoEncontradaError } from './sala-errors';
-import type { ResultadoDaRodada, SalaRepository } from './sala-repository';
+import { OperacaoInvalidaError, SalaEncerradaError, SalaNaoEncontradaError } from './sala-errors';
+import type { DestinoDaRodada, Historico, ResultadoDaRodada, SalaRepository } from './sala-repository';
 import { Identificacao, Participante, Rodada, Sala } from './sala.model';
 
 interface Registro {
@@ -12,6 +12,7 @@ interface Registro {
   votos: Map<number, Record<string, string>>;
   pausas: Map<number, { resumo: RegistroPausa; pedidos: Set<string> }>;
   rodadas: Rodada[];
+  aRefinar: string[];
 }
 
 /** Repositório em memória para testes. Várias pessoas podem compartilhar a mesma instância. */
@@ -40,8 +41,8 @@ export class SalaRepositoryFake implements SalaRepository {
     });
   }
 
-  observarRodadas(codigo: string): Observable<Rodada[]> {
-    return this.observar(codigo, ({ rodadas }) => [...rodadas]);
+  observarRodadas(codigo: string): Observable<Historico> {
+    return this.observar(codigo, ({ rodadas, aRefinar }) => ({ concluidas: [...rodadas], aRefinar: [...aRefinar] }));
   }
 
   observarPausa(codigo: string, ciclo: number): Observable<RegistroPausa | undefined> {
@@ -83,6 +84,7 @@ export class SalaRepositoryFake implements SalaRepository {
       atual.resumo = {
         ...atual.resumo,
         ...mudanca,
+        encerradaEm: mudanca.estado === 'encerrada' ? Date.now() : undefined,
         inicio: mudanca.estado === 'ativa' ? Date.now() : atual.resumo.inicio,
       };
     });
@@ -96,6 +98,7 @@ export class SalaRepositoryFake implements SalaRepository {
       votos: new Map(),
       pausas: new Map(),
       rodadas: [],
+      aRefinar: [],
     });
     await this.entrar(codigo, dono);
   }
@@ -151,9 +154,15 @@ export class SalaRepositoryFake implements SalaRepository {
     });
   }
 
-  async iniciarRodada(codigo: string, descricao: string, resultado: ResultadoDaRodada): Promise<void> {
-    this.alterar(codigo, ({ sala, rodadas }) => {
-      rodadas.push(arquivar(sala, resultado));
+  async iniciarRodada(codigo: string, descricao: string, destino: DestinoDaRodada): Promise<void> {
+    this.alterar(codigo, ({ sala, rodadas, aRefinar, votos }) => {
+      if (sala.status !== 'revelada' || sala.ciclo !== destino.ciclo)
+        throw new OperacaoInvalidaError('A votação mudou.');
+      if (destino.tipo === 'refinar') {
+        if (votos.get(sala.ciclo)?.[destino.participanteComDuvida] !== '?')
+          throw new OperacaoInvalidaError('Confira as dúvidas da rodada.');
+        aRefinar.unshift(sala.descricao);
+      } else rodadas.push(arquivar(sala, destino.resultado));
       Object.assign(sala, {
         descricao,
         status: 'votando',

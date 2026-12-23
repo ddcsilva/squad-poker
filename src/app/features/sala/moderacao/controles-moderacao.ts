@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, linkedSignal } from '@angular/core';
 import { emLista } from '@domain/sala/votacao';
 import { Botao } from '@shared/ui/botao/botao';
 import { Confirmacoes } from '@shared/ui/dialogo/confirmacoes';
@@ -15,7 +15,10 @@ export class ControlesModeracao {
   protected readonly store = inject(SalaStore);
   private readonly confirmacoes = inject(Confirmacoes);
 
-  protected readonly criandoRodada = signal(false);
+  protected readonly criandoRodada = linkedSignal({
+    source: () => this.store.sala()?.ciclo,
+    computation: (): 'nova' | 'refinar' | undefined => undefined,
+  });
 
   /** Votos faltando não travam a votação, mas o moderador confirma sabendo de quem são. */
   protected async revelar(): Promise<void> {

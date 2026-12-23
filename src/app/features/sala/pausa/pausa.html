@@ -98,6 +98,26 @@
           </div>
           <div class="text-sm text-texto-suave md:text-base">
             <p>Os votos estão guardados.</p>
+            <div class="flex items-center justify-center gap-1 text-sm text-marca-texto">
+              <button
+                type="button"
+                class="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 font-medium hover:bg-nevoa"
+                (click)="som.alternar()"
+                [attr.aria-pressed]="som.ligado()"
+                [attr.aria-description]="som.ligado() ? 'Silenciar o aviso de retorno' : 'Ligar o aviso de retorno'">
+                <app-icone [nome]="som.ligado() ? 'som' : 'mudo'" class="text-base" />
+                {{ som.ligado() ? (som.bloqueado() ? 'Som bloqueado' : 'Som ativado') : 'Som desligado' }}
+              </button>
+              @if (som.ligado()) {
+                <span class="h-4 w-px bg-borda" aria-hidden="true"></span>
+                <button
+                  type="button"
+                  class="min-h-11 rounded-lg px-2 font-medium hover:bg-nevoa"
+                  (click)="som.testar()">
+                  {{ som.bloqueado() ? 'Ativar som' : 'Testar som' }}
+                </button>
+              }
+            </div>
             @if (!conexao.online()) {
               <p role="status">Sem conexão. Tempo aproximado.</p>
             }
@@ -105,7 +125,7 @@
               <button
                 type="button"
                 appBotao="secundario"
-                class="mt-4 bg-superficie text-texto"
+                class="mt-1 bg-superficie text-texto"
                 aria-haspopup="dialog"
                 (click)="confirmando.set(true)">
                 Encerrar pausa

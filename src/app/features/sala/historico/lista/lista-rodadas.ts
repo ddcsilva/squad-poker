@@ -33,7 +33,7 @@ export class ListaRodadas {
     this.exportando.set(true);
     try {
       const { baixarPdf } = await import('../exportacao/pdf-historico');
-      await baixarPdf(this.store.rodadas(), this.store.sala()!);
+      await baixarPdf(this.store.rodadas(), this.store.sala()!, this.store.aRefinar());
     } catch (erro) {
       console.error(erro);
       this.avisos.mostrar('Não foi possível gerar o PDF. Tente de novo.', { tipo: 'erro' });

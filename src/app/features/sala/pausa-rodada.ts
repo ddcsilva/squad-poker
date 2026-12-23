@@ -1,9 +1,12 @@
-import { computed, DOCUMENT, effect, inject, Signal, signal } from '@angular/core';
+import { computed, DOCUMENT, effect, inject, Signal, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { contarPausa, prazoPausa } from '@domain/sala/pausa';
 import { SalaRepository } from '@domain/sala/sala-repository';
 import { Avisos } from '@shared/ui/avisos/avisos';
 import { map } from 'rxjs';
+import { SomPausa } from './pausa/som-pausa';
+
+const TOLERANCIA_AVISO_MS = 5000;
 
 interface Contexto {
   codigo: string;
@@ -15,6 +18,7 @@ interface Contexto {
 export function acompanharPausa(contexto: Signal<Contexto | undefined>) {
   const repositorio = inject(SalaRepository);
   const avisos = inject(Avisos);
+  const som = inject(SomPausa);
   const documento = inject(DOCUMENT);
   const registro = rxResource({
     params: contexto,
@@ -45,7 +49,8 @@ export function acompanharPausa(contexto: Signal<Contexto | undefined>) {
       const agora = origem + performance.now();
       instante.set(agora);
       const restante = Math.ceil(fim - agora);
-      if (restante > 0 && !documento.hidden) timer = setTimeout(atualizar, restante % 1000 || 1000);
+      // Em segundo plano basta um despertar no fim, sem animar o cronômetro.
+      if (restante > 0) timer = setTimeout(atualizar, documento.hidden ? restante : restante % 1000 || 1000);
     };
     const sincronizar = async () => {
       atualizar();
@@ -70,6 +75,35 @@ export function acompanharPausa(contexto: Signal<Contexto | undefined>) {
       documento.removeEventListener('visibilitychange', sincronizar);
       window.removeEventListener('online', sincronizar);
     });
+  });
+
+  // Apenas a transição de uma pausa acompanhada pode disparar o aviso.
+  // O documento continua "ativo" após o prazo natural, inclusive ao reabrir a sala.
+  let acompanhando: string | undefined;
+  effect(() => {
+    const pessoa = contexto();
+    const dados = resumo();
+    if (!pessoa || !dados) {
+      acompanhando = undefined;
+      return;
+    }
+    const chave = [pessoa.codigo, pessoa.ciclo, dados.tentativa, dados.inicio].join('/');
+    const agora = origem + performance.now();
+    const ativa = pausa();
+    if (ativa?.estado === 'ativa' && ativa.fim > agora) {
+      if (acompanhando !== chave) untracked(() => som.preparar());
+      acompanhando = chave;
+      return;
+    }
+    const fim = dados.estado === 'encerrada' ? dados.encerradaEm : prazo();
+    const avisar = acompanhando === chave && fim !== undefined && Math.abs(agora - fim) <= TOLERANCIA_AVISO_MS;
+    acompanhando = undefined;
+    if (avisar) {
+      untracked(() => {
+        avisos.mostrar('Pausa encerrada. Vamos continuar?');
+        som.avisar(chave);
+      });
+    }
   });
 
   // O comprovante só é necessário enquanto ainda há uma decisão pendente.

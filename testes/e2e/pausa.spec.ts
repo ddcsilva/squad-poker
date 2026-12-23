@@ -158,3 +158,56 @@ async function simularTempoDecorrido(request: APIRequestContext, codigo: string,
   });
   await expect(resposta).toBeOK();
 }
+
+test('toca duas notas uma vez por pausa, respeita o silêncio individual e não repete ao recarregar', async ({
+  pessoa,
+  request,
+}) => {
+  const [ana, bruno] = await Promise.all([pessoa('Ana'), pessoa('Bruno')]);
+  for (const { page } of [ana, bruno]) {
+    await page.context().addInitScript(() => {
+      const iniciar = OscillatorNode.prototype.start;
+      OscillatorNode.prototype.start = function (quando) {
+        const html = document.documentElement;
+        html.dataset['notas'] = String(Number(html.dataset['notas'] ?? 0) + 1);
+        iniciar.call(this, quando);
+      };
+    });
+  }
+  const codigo = await ana.criarSala();
+  await bruno.entrar(codigo);
+  const iniciar = async () => {
+    await ana.carta(CAFE).click();
+    await ana.clicar('5 min', ana.dialogo);
+    await ana.clicar('Iniciar pausa', ana.dialogo);
+    await expect(bruno.dialogo).toHaveAccessibleName('Pausa para o café');
+  };
+  await iniciar();
+  await ana.clicar('Testar som');
+  const notas = ana.page.locator('html');
+  await expect(notas).toHaveAttribute('data-notas', '2');
+  await bruno.clicar('Som ativado');
+  await expect(bruno.dialogo).toContainText('Som desligado');
+  await ana.clicar('Encerrar pausa');
+  await ana.clicar('Encerrar');
+  await expect(bruno.page.getByText('Pausa encerrada. Vamos continuar?')).toBeVisible();
+  await expect(notas).toHaveAttribute('data-notas', '4');
+  const outraAba = new Pessoa('Ana', await ana.page.context().newPage());
+  await outraAba.page.goto(ana.page.url());
+  await expect(outraAba.carta(CAFE)).toBeEnabled();
+  await outraAba.votar('5');
+  await iniciar();
+  await expect(outraAba.dialogo).toHaveAccessibleName('Pausa para o café');
+  await bruno.page.reload();
+  await expect(bruno.dialogo).toContainText('Som desligado');
+  await simularTempoDecorrido(request, codigo, 298);
+  await expect(outraAba.dialogo).toHaveCount(0);
+  const contar = (pessoa: Pessoa) => pessoa.page.evaluate(() => Number(document.documentElement.dataset['notas'] ?? 0));
+  await expect.poll(async () => (await contar(ana)) + (await contar(outraAba))).toBe(6);
+  await expect(bruno.dialogo).toHaveCount(0);
+  await expect(bruno.page.locator('html')).not.toHaveAttribute('data-notas', /.+/);
+  await ana.page.reload();
+  await expect(ana.carta(CAFE)).toBeEnabled();
+  await expect(ana.page.getByText('Pausa encerrada. Vamos continuar?')).toHaveCount(0);
+  await expect(notas).not.toHaveAttribute('data-notas', /.+/);
+});

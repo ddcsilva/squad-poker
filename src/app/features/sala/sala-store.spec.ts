@@ -331,6 +331,34 @@ describe('SalaStore', () => {
     expect(bruno.pontuacao()).toBe('5');
   });
 
+  it('separa a história a refinar e troca de ciclo sem reaproveitar votos ou ajustes', async () => {
+    await ana.votar('8');
+    await bruno.votar('?');
+    await estavel();
+    expect(ana.podeRefinar()).toBe(false);
+    await ana.revelar();
+    await estavel();
+    expect(ana.podeRefinar()).toBe(true);
+    expect(bruno.podeRefinar()).toBe(false);
+    await expect(bruno.iniciarRodada('Outra história', true)).rejects.toThrow();
+    await ana.definirPontuacao('5', 'Discussão');
+    await estavel();
+    await ana.iniciarRodada('Recuperar senha', true);
+    await estavel();
+    expect(bruno.aRefinar()).toEqual(['Login com Google']);
+    expect(bruno.rodadas()).toEqual([]);
+    expect(bruno.meuVoto()).toBeUndefined();
+    expect(bruno.sala()).toMatchObject({ ciclo: 2, rodada: 2, status: 'votando', pontuacaoFinal: '' });
+    expect(bruno.sala()?.ajustePontuacao).toBeUndefined();
+    await votarERevelar();
+    await expect(ana.iniciarRodada('Outra história', true, 1)).rejects.toThrow();
+    await expect(ana.iniciarRodada('Outra história', true)).rejects.toThrow();
+    await ana.encerrar();
+    await estavel();
+    expect(bruno.aRefinar()).toEqual(['Login com Google']);
+    expect(bruno.rodadas()).toMatchObject([{ descricao: 'Recuperar senha', pontuacaoFinal: '5' }]);
+  });
+
   it('começa a rodada seguinte limpa e guarda a anterior', async () => {
     await votarERevelar();
     await ana.definirPontuacao('13', 'Dependência externa');

@@ -1,0 +1,57 @@
+import { expect, test } from './pessoas';
+
+test('só o moderador troca a história com dúvida e a pendência aparece sem pontos', async ({ pessoa }) => {
+  const [ana, bruno] = await Promise.all([pessoa('Ana', { viewport: { width: 320, height: 568 } }), pessoa('Bruno')]);
+  await bruno.entrar(await ana.criarSala());
+  await bruno.votar('Não sei estimar');
+  await expect(ana.page.getByText(/pessoa tem dúvida/)).toHaveCount(0);
+  await ana.votar('Não sei estimar');
+  await expect(ana.page.getByText('Todos votaram', { exact: true })).toBeVisible();
+  await ana.clicar('Revelar votos');
+  await expect(ana.page.getByText('2 pessoas têm dúvidas', { exact: true })).toBeVisible();
+  await expect(ana.page.getByText('Consenso do time')).toHaveCount(0);
+  await expect(bruno.page.getByText('2 pessoas têm dúvidas', { exact: true })).toBeVisible();
+  await expect(bruno.page.getByText('Refinar e trocar')).toHaveCount(0);
+  await ana.clicar('Refinar e trocar');
+  await expect(ana.dialogo).toContainText('Login com Google');
+  await ana.clicar('Cancelar', ana.dialogo);
+  await expect(ana.page.getByText('2 pessoas têm dúvidas', { exact: true })).toBeVisible();
+  await ana.clicar('Refinar e trocar');
+  await ana.dialogo.getByRole('textbox').fill('Login com senha');
+  await ana.clicar('Confirmar troca');
+  await expect(bruno.page.getByRole('heading', { name: 'Rodada 2' })).toBeVisible();
+  await expect(bruno.carta('Não sei estimar')).toHaveAttribute('aria-pressed', 'false');
+  await ana.abrirPagina('Histórico');
+  await expect(ana.page.getByRole('region', { name: 'A refinar' })).toContainText('Login com Google');
+  await expect(ana.page.getByText('Nenhuma rodada concluída')).toBeVisible();
+  const arquivo = ana.page.waitForEvent('download');
+  await ana.clicar('Exportar PDF');
+  expect((await arquivo).suggestedFilename()).toMatch(/\.pdf$/);
+  await ana.abrirPagina('Votação atual');
+  await Promise.all([ana.votar('8'), bruno.votar('8')]);
+  await expect(ana.page.getByText('Todos votaram', { exact: true })).toBeVisible();
+  await ana.clicar('Revelar votos');
+  await expect(ana.page.getByText('Consenso do time')).toBeVisible();
+  await expect(ana.page.getByText('Refinar e trocar')).toHaveCount(0);
+  await ana.clicar('Nova rodada');
+  await ana.dialogo.getByRole('textbox').fill('Recuperar senha');
+  await ana.clicar('Iniciar rodada');
+  await expect(ana.page.getByRole('heading', { name: 'Rodada 3' })).toBeVisible();
+  await bruno.abrirPagina('Histórico');
+  await expect(bruno.page.getByText('1 rodada • 8 pts no total')).toBeVisible();
+  await expect(bruno.page.getByRole('region', { name: 'A refinar' })).toContainText('Login com Google');
+});
+
+test('uma dúvida não remove a sugestão numérica e permite repetir a votação', async ({ pessoa }) => {
+  const [ana, bruno, carla] = await Promise.all([pessoa('Ana'), pessoa('Bruno'), pessoa('Carla')]);
+  const codigo = await ana.criarSala();
+  await Promise.all([bruno.entrar(codigo), carla.entrar(codigo)]);
+  await Promise.all([ana.votar('8'), bruno.votar('8'), carla.votar('Não sei estimar')]);
+  await expect(ana.page.getByText('Todos votaram', { exact: true })).toBeVisible();
+  await ana.clicar('Revelar votos');
+  await expect(ana.page.getByText('1 pessoa tem dúvida', { exact: true })).toBeVisible();
+  await expect(ana.pontuacao).toHaveAccessibleDescription('8');
+  await ana.clicar('Votar de novo');
+  await expect(ana.page.getByRole('heading', { name: 'Rodada 1' })).toBeVisible();
+  await expect(ana.page.getByText('1 pessoa tem dúvida', { exact: true })).toHaveCount(0);
+});
