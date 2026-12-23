@@ -14,7 +14,7 @@ Use em <https://squad-poker.web.app>.
 ## ✨ O que dá para fazer
 
 - Criar uma sala e convidar o time por link ou por um código de 8 caracteres.
-- Votar em tempo real com uma das nove cartas ou acompanhar como espectador.
+- Votar em tempo real, pedir uma pausa para o café ou acompanhar como espectador.
 - No celular, abrir o painel de pessoas para ver quem já votou e recolhê-lo para voltar ao baralho.
 - Revelar os votos quando o moderador decidir. Até lá, ninguém vê a carta dos outros.
 - Conferir a sugestão da votação e ajustar a pontuação final sem alterar os votos.
@@ -22,6 +22,14 @@ Use em <https://squad-poker.web.app>.
 - Instalar o app no celular ou no computador e escolher entre tema claro e escuro.
 
 O baralho segue o desenho da marca [Cartas em conversa](public/marca.svg). Escolha **1, 2, 3, 5, 8, 13 ou 21** para estimar o esforço, **?** se ainda não souber estimar ou **☕** para pedir uma pausa.
+
+### Pedir uma pausa para o café
+
+Toque em **☕** no baralho para pedir uma pausa sem alterar seu voto. Só quem pediu aguarda a resposta. Os demais podem votar ou aderir ao pedido. O moderador vê a quantidade de pessoas em uma única janela e tem **60 segundos** desde o primeiro pedido para decidir. Até lá, a revelação dos votos fica bloqueada.
+
+Se o moderador recusar ou o prazo expirar, o baralho volta a ficar disponível. Ao aprovar, ele escolhe **5, 10 ou 15 minutos**. Todos na sala veem o cronômetro, inclusive quem entrar depois. A votação recomeça automaticamente ao chegar a zero ou quando o moderador confirma o encerramento antecipado. A história e os votos permanecem os mesmos.
+
+Pedir uma pausa ou decidir exige conexão. Se a internet cair durante o intervalo, o tempo exibido é aproximado até a reconexão. Escolher ☕ no editor da pontuação final continua sendo possível e não inicia um intervalo.
 
 ### Ajustar a pontuação
 
@@ -93,11 +101,19 @@ Cada navegador recebe um login anônimo do Firebase. O `uid` desse login identif
 ```
 salas/{codigo}
 ├── participantes/{uid}
-├── votacoes/{ciclo}/votos/{uid}
+├── votacoes/{ciclo}
+│   ├── votos/{uid}
+│   └── pausas/atual
+│       └── comprovantes/{uid}
 └── rodadas/{numero}
+relogios/{uid}
 ```
 
 `ciclo` aumenta a cada nova votação, então um voto atrasado não conta na seguinte.
+
+O pedido de café é anônimo para os jogadores e o moderador. O resumo compartilhado contém o total e os dados do intervalo. Um comprovante privado por login evita duplicidade entre abas. Só o titular pode ler o próprio comprovante pelo app. Administradores do banco podem acessar esses registros.
+
+O relógio usa a hora do servidor como referência. O navegador calcula o tempo restante sem fazer leituras ou escritas por segundo. As regras do Firestore controlam os prazos mesmo se o moderador fechar a aba.
 
 O arquivo `firestore.rules` garante que:
 

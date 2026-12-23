@@ -173,7 +173,10 @@ test('moderador espectador acompanha o time e revela a rodada pelo celular', asy
   const codigo = page.url().split('/sala/')[1];
   const [bruno, carla] = await Promise.all([pessoa('Bruno'), pessoa('Carla')]);
   await Promise.all([bruno.entrar(codigo), carla.entrar(codigo)]);
-  await bruno.votar('Preciso de uma pausa');
+  await bruno.carta('Preciso de uma pausa').click();
+  await expect(ana.dialogo).toHaveAccessibleName('Pedido de pausa');
+  await ana.dialogo.getByRole('button', { name: 'Recusar' }).tap();
+  await bruno.votar('8');
   await expect(page.getByText('1 de 2 votaram', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Pessoas (3)' })).toBeVisible();
   await expect(page.getByRole('group', { name: 'Escolha seu voto' })).toHaveCount(0);
@@ -181,5 +184,5 @@ test('moderador espectador acompanha o time e revela a rodada pelo celular', asy
   await expect(page.getByText('Todos votaram', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Revelar votos' }).tap();
   await expect(ana.pontuacao).toHaveAccessibleDescription('Sem pontuação');
-  await expect(page.getByText('Empate entre ? e café. Vale conversar e votar de novo.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Empate entre 8 e ?. Vale conversar e votar de novo.', { exact: true })).toBeVisible();
 });

@@ -7,7 +7,7 @@
       appBotao
       class="max-sm:grow max-sm:px-2! sm:min-w-44"
       type="button"
-      [disabled]="store.ocupado() || !store.votantes().length"
+      [disabled]="store.ocupado() || !!store.pausa() || !store.votantes().length"
       (click)="revelar()">
       <app-icone nome="olho" />
       Revelar votos

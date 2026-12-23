@@ -2,6 +2,7 @@ import { computed, effect, inject, linkedSignal, Resource, resource, Service, Si
 import { rxResource } from '@angular/core/rxjs-interop';
 import { mensagemDoErro } from '@core/erros/erro-amigavel';
 import { Sessao } from '@core/sessao/sessao';
+import { DecisaoPausa, DuracaoPausa } from '@domain/sala/pausa';
 import { prepararEdicao } from '@domain/sala/pontuacao';
 import { codigoSalaValido } from '@domain/sala/codigo-sala';
 import { OperacaoInvalidaError, SalaNaoEncontradaError } from '@domain/sala/sala-errors';
@@ -10,6 +11,7 @@ import { Participante, Sala, VotoDaRodada } from '@domain/sala/sala.model';
 import { apurar } from '@domain/sala/votacao';
 import { Avisos } from '@shared/ui/avisos/avisos';
 import { scan, throwError } from 'rxjs';
+import { acompanharPausa } from './pausa-rodada';
 
 export interface ParticipanteNaSala extends Participante {
   dono: boolean;
@@ -87,6 +89,20 @@ export class SalaStore {
   private readonly votacaoAtiva = computed(() =>
     this.sala()?.status === 'votando' && this.eu()?.tipo === 'participante' ? this.votacao() : undefined
   );
+
+  private readonly cafe = acompanharPausa(
+    computed(
+      () => {
+        const votacao = this.votacao();
+        if (!votacao || !this.podeAcompanhar() || this.sala()?.status !== 'votando') return undefined;
+        return { ...votacao, uid: this.uid.value()! };
+      },
+      { equal: (a, b) => a?.codigo === b?.codigo && a?.ciclo === b?.ciclo && a?.uid === b?.uid }
+    )
+  );
+  readonly pausa = this.cafe.pausa;
+  readonly aguardandoPausa = this.cafe.aguardando;
+  readonly baralhoBloqueado = computed(() => this.ocupado() || this.cafe.bloqueado());
 
   /**
    * Carta escolhida nesta aba, mostrada antes da resposta do servidor. O próprio voto não é acompanhado
@@ -168,7 +184,12 @@ export class SalaStore {
   readonly ocupado = computed(() => this.pendentes() > 0);
 
   private readonly falha = computed(
-    () => this.uid.error() ?? this.salaRemota.error() ?? this.presenca.error() ?? this.votoGravado.error()
+    () =>
+      this.uid.error() ??
+      this.salaRemota.error() ??
+      this.presenca.error() ??
+      this.votoGravado.error() ??
+      this.cafe.erro()
   );
   readonly erro = computed(() => {
     const falha = this.falha();
@@ -218,6 +239,7 @@ export class SalaStore {
   }
 
   tentarDeNovo(): void {
+    this.cafe.recarregar();
     for (const recurso of [this.uid, this.salaRemota, this.presenca, this.votoGravado]) {
       if (recurso.error()) recurso.reload();
     }
@@ -235,7 +257,8 @@ export class SalaStore {
   votar(carta: string): Promise<void> {
     const votacao = this.votacaoAtiva();
     const eu = this.eu();
-    if (!votacao || !eu || this.ocupado()) return Promise.resolve();
+    if (!votacao || !eu || this.baralhoBloqueado()) return Promise.resolve();
+    if (carta === '☕') return this.pedirPausa(votacao, eu.id);
 
     const valor = this.meuVoto() === carta ? undefined : carta;
     // Enfileira votos para que cliques rápidos não gravem fora de ordem nem revertam uma escolha mais nova.
@@ -255,7 +278,47 @@ export class SalaStore {
     return envio;
   }
 
+  private async pedirPausa(votacao: Votacao, uid: string): Promise<void> {
+    if (!navigator.onLine) {
+      this.avisos.mostrar('Conecte-se à internet para pedir uma pausa.');
+      return;
+    }
+    if (this.cafe.carregando()) {
+      this.avisos.mostrar('Aguarde a sincronização da sala e tente de novo.');
+      return;
+    }
+    const tentativa = this.cafe.tentativa();
+    const escolha = this.escolha();
+    await this.executar(async codigo => {
+      if (escolha) {
+        await aguardarEnvio(escolha.envio);
+        if (this.escolha() !== escolha) throw new OperacaoInvalidaError('Confira seu voto antes de pedir a pausa.');
+      }
+      if (this.votacaoAtiva() !== votacao) throw new OperacaoInvalidaError('A votação mudou. Confira a sala.');
+      await this.repositorio.pedirPausa(codigo, votacao.ciclo, uid, tentativa);
+    });
+  }
+
+  decidirPausa(tentativa: number, minutos: 0 | DuracaoPausa): Promise<void> {
+    return this.responderPausa(tentativa, minutos);
+  }
+
+  encerrarPausa(tentativa: number): Promise<void> {
+    return this.responderPausa(tentativa, 'encerrar');
+  }
+
+  private async responderPausa(tentativa: number, decisao: DecisaoPausa): Promise<void> {
+    const votacao = this.votacao();
+    const pausa = this.pausa();
+    const estado = decisao === 'encerrar' ? 'ativa' : 'pendente';
+    if (!votacao || !this.souDono() || pausa?.estado !== estado || pausa.tentativa !== tentativa) {
+      throw new OperacaoInvalidaError('Confira a pausa atual.');
+    }
+    await this.gravar(codigo => this.repositorio.responderPausa(codigo, votacao.ciclo, tentativa, decisao));
+  }
+
   revelar(): Promise<boolean> {
+    if (this.pausa()) return Promise.resolve(false);
     const escolha = this.escolha();
     return this.executar(async codigo => {
       // A segunda carta pode estar na fila da aba e ainda não ter chegado ao Firestore.

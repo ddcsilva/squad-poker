@@ -1,7 +1,7 @@
 rules_version = '2';
 
-// Quem tem o código da sala pode lê-la, menos os votos, que só aparecem depois da revelação.
-// Cada pessoa grava só o próprio participante e o próprio voto. A sala é alterada só pelo criador.
+// Quem tem o código da sala pode lê-la. Os votos só aparecem depois da revelação.
+// Comprovantes de pedidos de café ficam privados até mesmo para quem criou a sala.
 service cloud.firestore {
   match /databases/{database}/documents {
     function autenticado() {
@@ -10,6 +10,13 @@ service cloud.firestore {
 
     function texto(valor, minimo, maximo) {
       return valor is string && valor.size() >= minimo && valor.size() <= maximo;
+    }
+
+    match /relogios/{uid} {
+      allow get: if autenticado() && request.auth.uid == uid;
+      allow create, update: if autenticado() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['agora'])
+        && request.resource.data.agora == request.time;
     }
 
     match /salas/{codigo} {
@@ -24,6 +31,43 @@ service cloud.firestore {
 
       function ehDono() {
         return autenticado() && sala().donoId == request.auth.uid;
+      }
+
+      function caminhoPausa(ciclo) {
+        return /databases/$(database)/documents/salas/$(codigo)/votacoes/$(ciclo)/pausas/atual;
+      }
+
+      function meuComprovante(ciclo) {
+        return /databases/$(database)/documents/salas/$(codigo)/votacoes/$(ciclo)/pausas/atual/comprovantes/$(request.auth.uid);
+      }
+
+      // A hora do servidor libera a votação sem depender de uma gravação ao fim do prazo.
+      function pedidoPendente(pausa) {
+        return pausa.estado == 'pendente' && request.time < pausa.inicio + duration.value(60, 's');
+      }
+
+      function pausaAtiva(pausa) {
+        return pausa.estado == 'ativa' && request.time < pausa.inicio + duration.value(pausa.minutos, 'm');
+      }
+
+      function pausaTerminou(pausa) {
+        return !pedidoPendente(pausa) && !pausaAtiva(pausa);
+      }
+
+      function podeRevelar(ciclo) {
+        let pausa = get(caminhoPausa(ciclo));
+        return pausa == null || pausaTerminou(pausa.data);
+      }
+
+      function pediuCafe(ciclo, tentativa) {
+        let meu = getAfter(meuComprovante(ciclo));
+        return meu != null && meu.data.tentativa == tentativa;
+      }
+
+      function podeVotar(ciclo) {
+        let pausa = getAfter(caminhoPausa(ciclo));
+        return pausa == null || !pausaAtiva(pausa.data)
+          && (!pedidoPendente(pausa.data) || !pediuCafe(ciclo, pausa.data.tentativa));
       }
 
       // O cliente normaliza os decimais para vírgula, sem zeros à direita.
@@ -95,6 +139,8 @@ service cloud.firestore {
         && resource.data.donoId == request.auth.uid
         && salaValida(request.resource.data)
         && transicaoValida(resource.data, request.resource.data)
+        && (request.resource.data.status != 'revelada' || resource.data.status == 'revelada'
+          || podeRevelar(string(resource.data.ciclo)))
         && edicaoValida(resource.data, request.resource.data);
 
       match /participantes/{uid} {
@@ -121,10 +167,79 @@ service cloud.firestore {
           && salaDepois().status != 'encerrada'
           && participanteValido(request.resource.data)
           && request.resource.data.entrouEm == resource.data.entrouEm
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['tipo', 'cicloVotado'])
+            || podeVotar(string(salaDepois().ciclo)))
           && (request.resource.data.cicloVotado in [0, resource.data.cicloVotado]
             || votouDepois(request.resource.data.cicloVotado));
         allow delete: if (autenticado() && request.auth.uid == uid || ehDono())
           && sala().status != 'encerrada';
+      }
+
+      match /votacoes/{ciclo}/pausas/atual {
+        function votacaoAberta() {
+          return autenticado() && sala().status == 'votando' && string(sala().ciclo) == ciclo
+            && salaDepois().status == 'votando';
+        }
+
+        // O contador só aumenta junto com um novo comprovante da própria pessoa.
+        function novoPedido(dados) {
+          let eu = get(/databases/$(database)/documents/salas/$(codigo)/participantes/$(request.auth.uid));
+          let anterior = get(meuComprovante(ciclo));
+          return eu != null && eu.data.tipo == 'participante'
+            && (anterior == null || anterior.data.tentativa < dados.tentativa)
+            && pediuCafe(ciclo, dados.tentativa);
+        }
+
+        function abrirPedido(dados, tentativa) {
+          return dados.keys().hasOnly(['tentativa', 'estado', 'total', 'inicio', 'minutos'])
+            && dados.tentativa is int && dados.tentativa == tentativa
+            && dados.estado == 'pendente' && dados.inicio == request.time
+            && dados.minutos is int && dados.minutos == 0
+            && dados.total is int && dados.total == 1
+            && novoPedido(dados);
+        }
+
+        function aderir(antes, depois) {
+          return depois.diff(antes).affectedKeys().hasOnly(['total'])
+            && depois.total is int && depois.total == antes.total + 1
+            && novoPedido(depois);
+        }
+
+        function decidir(antes, depois) {
+          return ehDono() && (depois.estado == 'recusada'
+              && depois.diff(antes).affectedKeys().hasOnly(['estado'])
+            || depois.estado == 'ativa'
+              && depois.diff(antes).affectedKeys().hasOnly(['estado', 'inicio', 'minutos'])
+              && depois.inicio == request.time && depois.minutos is int && depois.minutos in [5, 10, 15]);
+        }
+
+        function transicaoPausa(antes, depois) {
+          return pedidoPendente(antes) && (aderir(antes, depois) || decidir(antes, depois))
+            || pausaAtiva(antes) && ehDono() && depois.estado == 'encerrada'
+              && depois.diff(antes).affectedKeys().hasOnly(['estado'])
+            || pausaTerminou(antes) && abrirPedido(depois, antes.tentativa + 1);
+        }
+
+        allow get: if autenticado();
+        allow create: if votacaoAberta() && abrirPedido(request.resource.data, 1);
+        allow update: if votacaoAberta() && transicaoPausa(resource.data, request.resource.data);
+
+        match /comprovantes/{uid} {
+          // Exige o incremento no mesmo lote para não permitir comprovantes avulsos.
+          function contadorAtualizado() {
+            let ref = caminhoPausa(ciclo);
+            let antes = get(ref);
+            let depois = getAfter(ref);
+            return depois != null && depois.data.estado == 'pendente'
+              && depois.data.tentativa == request.resource.data.tentativa
+              && (antes == null || depois.data.tentativa > antes.data.tentativa || depois.data.total > antes.data.total);
+          }
+
+          allow get: if autenticado() && request.auth.uid == uid;
+          allow create, update: if autenticado() && request.auth.uid == uid
+            && request.resource.data.keys().hasOnly(['tentativa']) && request.resource.data.tentativa is int
+            && contadorAtualizado();
+        }
       }
 
       match /votacoes/{ciclo}/votos/{uid} {
@@ -141,11 +256,12 @@ service cloud.firestore {
         allow create, update: if autenticado()
           && request.auth.uid == uid
           && cicloAtual('votando')
+          && podeVotar(ciclo)
           && request.resource.data.keys().toSet() == ['valor'].toSet()
-          && request.resource.data.valor in ['1', '2', '3', '5', '8', '13', '21', '?', '☕']
+          && request.resource.data.valor in ['1', '2', '3', '5', '8', '13', '21', '?']
           && participanteDepois().tipo == 'participante'
           && participanteDepois().cicloVotado == sala().ciclo;
-        allow delete: if autenticado() && request.auth.uid == uid && cicloAtual('votando');
+        allow delete: if autenticado() && request.auth.uid == uid && cicloAtual('votando') && podeVotar(ciclo);
       }
 
       match /rodadas/{numero} {

@@ -1,6 +1,7 @@
 import { inject, Service } from '@angular/core';
 import { Observable } from 'rxjs';
 import { FirestoreSalaRepository } from './firestore-sala-repository';
+import { DecisaoPausa, RegistroPausa } from './pausa';
 import { EdicaoPontuacao } from './pontuacao';
 import { Identificacao, Participante, Rodada, Sala, VotoDaRodada } from './sala.model';
 
@@ -26,6 +27,11 @@ export abstract class SalaRepository {
   /** Votos por participante. Só pode ser lido depois da revelação. */
   abstract observarVotos(codigo: string, ciclo: number): Observable<Record<string, string>>;
   abstract observarRodadas(codigo: string): Observable<Rodada[]>;
+  abstract observarPausa(codigo: string, ciclo: number): Observable<RegistroPausa | undefined>;
+  abstract observarComprovante(codigo: string, ciclo: number, uid: string): Observable<number | undefined>;
+  abstract horaServidor(uid: string): Promise<number>;
+  abstract pedirPausa(codigo: string, ciclo: number, uid: string, tentativa: number): Promise<void>;
+  abstract responderPausa(codigo: string, ciclo: number, tentativa: number, decisao: DecisaoPausa): Promise<void>;
 
   abstract criar(codigo: string, descricao: string, dono: Identificacao): Promise<void>;
   /** Quem já estava na sala retoma o próprio lugar. */

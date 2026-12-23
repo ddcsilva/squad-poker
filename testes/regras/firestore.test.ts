@@ -16,6 +16,7 @@ import {
   serverTimestamp,
   setDoc,
   setLogLevel,
+  Timestamp,
   updateDoc,
   writeBatch,
 } from 'firebase/firestore';
@@ -177,8 +178,9 @@ describe('participante', () => {
 });
 
 describe('voto', () => {
-  it('aceita todas as cartas do baralho e nenhuma outra', async () => {
-    for (const carta of CARTAS) await assertSucceeds(votar(bruno, 'bruno', carta));
+  it('aceita apenas as cartas de voto e reserva o café para pedir uma pausa', async () => {
+    for (const carta of CARTAS.filter(valor => valor !== '☕')) await assertSucceeds(votar(bruno, 'bruno', carta));
+    await assertFails(votar(bruno, 'bruno', '☕'));
     await assertFails(votar(bruno, 'bruno', '4'));
   });
 
@@ -232,6 +234,208 @@ describe('voto', () => {
 
     await assertFails(votar(bruno, 'bruno', '5', 1));
     await assertSucceeds(votar(bruno, 'bruno', '5', 2));
+  });
+});
+
+describe('relógio', () => {
+  it('permite a cada pessoa sincronizar somente o próprio relógio com a hora do servidor', async () => {
+    const ref = doc(bruno, 'relogios/bruno');
+    await assertSucceeds(setDoc(ref, { agora: serverTimestamp() }));
+    await assertSucceeds(updateDoc(ref, { agora: serverTimestamp() }));
+    await assertSucceeds(getDoc(ref));
+    await assertFails(setDoc(ref, { agora: Timestamp.fromMillis(0) }));
+    await assertFails(setDoc(ref, { agora: serverTimestamp(), extra: true }));
+    await assertFails(setDoc(doc(ana, 'relogios/bruno'), { agora: serverTimestamp() }));
+    await assertFails(getDoc(doc(ana, 'relogios/bruno')));
+    await assertFails(getDocs(collection(bruno, 'relogios')));
+    await assertFails(getDoc(doc(anonimo, 'relogios/bruno')));
+  });
+});
+
+describe('pausa para café', () => {
+  const caminho = (ciclo: number) => `${SALA}/votacoes/${ciclo}/pausas/atual`;
+  const pausa = (db: Firestore, ciclo = 1) => doc(db, caminho(ciclo));
+  const comprovante = (db: Firestore, uid: string, ciclo = 1) => doc(pausa(db, ciclo), 'comprovantes', uid);
+  const pedido = (tentativa = 1) => ({
+    tentativa,
+    estado: 'pendente',
+    total: 1,
+    inicio: serverTimestamp(),
+    minutos: 0,
+  });
+  const aprovar = (minutos: number) => ({ estado: 'ativa', minutos, inicio: serverTimestamp() });
+  const recusar = () => updateDoc(pausa(ana), { estado: 'recusada' });
+  const revelar = () => updateDoc(doc(ana, SALA), { status: 'revelada' });
+
+  function pedir(db: Firestore, uid: string, tentativa = 1, ciclo = 1, alteracoes = {}) {
+    const lote = writeBatch(db);
+    lote.set(pausa(db, ciclo), { ...pedido(tentativa), ...alteracoes });
+    lote.set(comprovante(db, uid, ciclo), { tentativa });
+    return lote.commit();
+  }
+
+  function aderir(db: Firestore, uid: string, tentativa = 1, total = 2) {
+    const lote = writeBatch(db);
+    lote.update(pausa(db), { total });
+    lote.set(comprovante(db, uid), { tentativa });
+    return lote.commit();
+  }
+
+  async function adiantarRelogio(segundos: number) {
+    await ambiente.withSecurityRulesDisabled(async contexto => {
+      const db = contexto.firestore() as unknown as Firestore;
+      await updateDoc(pausa(db), { inicio: Timestamp.fromMillis(Date.now() - segundos * 1000) });
+    });
+  }
+
+  it('só permite solicitar durante a votação atual, em nome próprio e como participante', async () => {
+    await assertFails(pedir(dora, 'dora'));
+    await assertFails(pedir(elisa, 'elisa'));
+    await assertFails(pedir(bruno, 'ana'));
+    await assertFails(pedir(bruno, 'bruno', 2));
+    await assertFails(pedir(bruno, 'bruno', 1, 2));
+    await revelar();
+    await assertFails(pedir(bruno, 'bruno'));
+    await updateDoc(doc(ana, SALA), { status: 'votando', ciclo: 2 });
+    await assertFails(pedir(bruno, 'bruno'));
+    await assertSucceeds(pedir(bruno, 'bruno', 1, 2));
+  });
+
+  it('exige o início do servidor, o total inicial correto e nenhum campo extra', async () => {
+    for (const alteracoes of [
+      { total: 2 },
+      { uid: 'bruno' },
+      { minutos: 5 },
+      { inicio: Timestamp.fromMillis(0) },
+      { estado: 'ativa' },
+    ]) {
+      await assertFails(pedir(bruno, 'bruno', 1, 1, alteracoes));
+    }
+  });
+
+  it('permite ler o resumo, mas não identifica os solicitantes nem depois da revelação', async () => {
+    await pedir(bruno, 'bruno');
+    await assertSucceeds(getDoc(pausa(ana)));
+    await assertSucceeds(getDoc(pausa(elisa)));
+    await assertFails(getDoc(pausa(anonimo)));
+    await assertSucceeds(getDoc(comprovante(bruno, 'bruno')));
+    await assertFails(getDoc(comprovante(ana, 'bruno')));
+    await assertFails(getDocs(collection(pausa(ana), 'comprovantes')));
+    await assertFails(getDocs(collectionGroup(bruno, 'comprovantes')));
+    await recusar();
+    await revelar();
+    await assertFails(getDoc(comprovante(ana, 'bruno')));
+    await assertFails(getDoc(comprovante(elisa, 'bruno')));
+  });
+
+  it('exige comprovante e incremento juntos, uma só vez por tentativa e por pessoa', async () => {
+    await assertFails(setDoc(pausa(bruno), pedido()));
+    await assertFails(setDoc(comprovante(bruno, 'bruno'), { tentativa: 1 }));
+    await assertSucceeds(pedir(bruno, 'bruno'));
+    await assertFails(aderir(bruno, 'bruno'));
+    await assertFails(deleteDoc(comprovante(bruno, 'bruno')));
+    await assertFails(deleteDoc(pausa(ana)));
+    await assertFails(setDoc(comprovante(ana, 'ana'), { tentativa: 1 }));
+    await assertFails(updateDoc(pausa(ana), { total: 2 }));
+    await assertFails(aderir(ana, 'ana', 1, 3));
+    await assertFails(aderir(ana, 'ana', 2));
+    await assertFails(aderir(elisa, 'elisa'));
+    await assertFails(pedir(ana, 'ana', 1, 1, { total: 2 }));
+    await assertSucceeds(aderir(ana, 'ana'));
+    await assertFails(aderir(ana, 'ana', 1, 3));
+    await assertFails(pedir(ana, 'ana', 2));
+    await recusar();
+    await assertFails(aderir(bruno, 'bruno', 1, 3));
+    await assertFails(pedir(bruno, 'bruno', 1));
+    await assertSucceeds(pedir(bruno, 'bruno', 2));
+    await assertSucceeds(aderir(ana, 'ana', 2));
+  });
+
+  it('bloqueia a revelação e só congela as escolhas de quem pediu enquanto aguarda', async () => {
+    await votar(bruno, 'bruno', '8');
+    await pedir(bruno, 'bruno');
+    await assertFails(revelar());
+    await assertFails(votar(bruno, 'bruno', '5'));
+    await assertFails(deleteDoc(doc(bruno, SALA, 'votacoes/1/votos/bruno')));
+    await assertFails(updateDoc(doc(bruno, SALA, 'participantes/bruno'), { cicloVotado: 0 }));
+    await assertFails(updateDoc(doc(bruno, SALA, 'participantes/bruno'), { tipo: 'espectador' }));
+    await assertSucceeds(votar(ana, 'ana', '13'));
+    await assertSucceeds(recusar());
+    await assertFails(updateDoc(pausa(ana), aprovar(10)));
+    await assertSucceeds(votar(bruno, 'bruno', '5'));
+    await assertSucceeds(revelar());
+  });
+
+  it('impede o primeiro voto junto com o pedido e libera quem ainda não votou após a recusa', async () => {
+    const lote = writeBatch(bruno);
+    lote.set(pausa(bruno), pedido());
+    lote.set(comprovante(bruno, 'bruno'), { tentativa: 1 });
+    lote.set(doc(bruno, SALA, 'votacoes/1/votos/bruno'), { valor: '8' });
+    lote.update(doc(bruno, SALA, 'participantes/bruno'), { cicloVotado: 1 });
+    await assertFails(lote.commit());
+    await pedir(bruno, 'bruno');
+    await assertFails(votar(bruno, 'bruno', '8'));
+    await recusar();
+    await assertSucceeds(votar(bruno, 'bruno', '8'));
+  });
+
+  it('mantém a decisão com o moderador mesmo quando ele só assiste', async () => {
+    await updateDoc(doc(ana, SALA, 'participantes/ana'), { tipo: 'espectador' });
+    await assertFails(pedir(ana, 'ana'));
+    await pedir(bruno, 'bruno');
+    await assertSucceeds(updateDoc(pausa(ana), aprovar(5)));
+    await assertSucceeds(updateDoc(pausa(ana), { estado: 'encerrada' }));
+  });
+
+  it('expira em 60 segundos sem precisar de outra escrita para liberar votos e revelação', async () => {
+    await pedir(bruno, 'bruno');
+    await adiantarRelogio(61);
+    await assertFails(recusar());
+    await assertFails(updateDoc(pausa(ana), aprovar(5)));
+    await assertFails(aderir(ana, 'ana'));
+    await assertSucceeds(votar(bruno, 'bruno', '5'));
+    await assertSucceeds(revelar());
+  });
+
+  it('permite iniciar outro pedido depois da expiração', async () => {
+    await pedir(bruno, 'bruno');
+    await adiantarRelogio(61);
+    await assertSucceeds(pedir(ana, 'ana', 2));
+    await assertSucceeds(votar(bruno, 'bruno', '3'));
+  });
+
+  it('só o moderador decide e não pode mudar o contador, escolher outra duração ou reiniciar a pausa', async () => {
+    await pedir(bruno, 'bruno');
+    await assertFails(updateDoc(pausa(bruno), { estado: 'recusada' }));
+    await assertFails(updateDoc(pausa(bruno), aprovar(5)));
+    await assertFails(updateDoc(pausa(ana), { estado: 'recusada', total: 0 }));
+    await assertFails(updateDoc(pausa(ana), aprovar(7)));
+    await assertFails(updateDoc(pausa(ana), { ...aprovar(10), tentativa: 2 }));
+    await assertFails(updateDoc(pausa(ana), { ...aprovar(10), inicio: Timestamp.fromMillis(0) }));
+    await assertSucceeds(updateDoc(pausa(ana), aprovar(10)));
+    await assertFails(updateDoc(pausa(ana), aprovar(10)));
+    await assertFails(updateDoc(pausa(bruno), { estado: 'encerrada' }));
+    await assertFails(recusar());
+    await assertFails(pedir(ana, 'ana', 2));
+    await assertSucceeds(updateDoc(pausa(ana), { estado: 'encerrada' }));
+    await assertSucceeds(votar(bruno, 'bruno', '5'));
+    await assertSucceeds(pedir(ana, 'ana', 2));
+  });
+
+  it.each([5, 10, 15])('suspende a votação para todos por %i minutos e retoma no prazo', async minutos => {
+    await votar(bruno, 'bruno', '8');
+    await pedir(bruno, 'bruno');
+    await assertSucceeds(updateDoc(pausa(ana), aprovar(minutos)));
+    await adiantarRelogio(minutos * 60 - 10);
+    await assertFails(votar(ana, 'ana', '5'));
+    await assertFails(votar(bruno, 'bruno', '5'));
+    await assertFails(deleteDoc(doc(bruno, SALA, 'votacoes/1/votos/bruno')));
+    await assertFails(updateDoc(doc(bruno, SALA, 'participantes/bruno'), { cicloVotado: 0 }));
+    await assertFails(revelar());
+    await adiantarRelogio(minutos * 60 + 1);
+    await assertSucceeds(votar(ana, 'ana', '5'));
+    await assertSucceeds(revelar());
+    expect((await getDoc(doc(ana, SALA, 'votacoes/1/votos/bruno'))).data()?.['valor']).toBe('8');
   });
 });
 

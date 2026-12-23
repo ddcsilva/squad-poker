@@ -9,6 +9,8 @@ test('o voto dado sem internet chega quando a conexão volta', async ({ pessoa }
 
   await bruno.page.context().setOffline(true);
   await expect(bruno.page.getByText('Sem conexão com a internet.')).toBeVisible();
+  await bruno.carta('Preciso de uma pausa').click();
+  await expect(bruno.page.getByText('Conecte-se à internet para pedir uma pausa.')).toBeVisible();
   await bruno.votar('8');
   await expect(bruno.page.getByText('Será enviado quando a internet voltar.')).toBeVisible();
   await expect(bruno.page.getByRole('button', { name: 'Pessoas (2)' })).toBeInViewport({ ratio: 1 });
@@ -16,6 +18,25 @@ test('o voto dado sem internet chega quando a conexão volta', async ({ pessoa }
 
   await bruno.page.context().setOffline(false);
   await expect(ana.page.getByText('1 de 2 votaram', { exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(ana.dialogo).toHaveCount(0);
+});
+
+test('ao reconectar depois de uma pausa encerrada, o participante recupera o voto', async ({ pessoa }) => {
+  const [ana, bruno] = await Promise.all([pessoa('Ana'), pessoa('Bruno')]);
+  await bruno.entrar(await ana.criarSala());
+  await bruno.votar('13');
+  await bruno.carta('Preciso de uma pausa').click();
+  await ana.clicar('10 min', ana.dialogo);
+  await ana.clicar('Iniciar pausa');
+  await expect(bruno.dialogo.getByRole('timer')).toBeVisible();
+  await bruno.page.context().setOffline(true);
+  await expect(bruno.dialogo).toContainText('Sem conexão. Tempo aproximado.');
+  await ana.clicar('Encerrar pausa');
+  await ana.clicar('Encerrar');
+  await expect(ana.dialogo).toHaveCount(0);
+  await bruno.page.context().setOffline(false);
+  await expect(bruno.dialogo).toHaveCount(0, { timeout: 20_000 });
+  await expect(bruno.carta('13')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('o moderador pode tentar salvar o mesmo ajuste depois de reconectar', async ({ pessoa }) => {

@@ -54,6 +54,62 @@ describe('SalaStore', () => {
     expect(ana.pontuacao()).toBe('8');
   });
 
+  it('preserva a escolha durante o pedido e só libera a votação ao final da pausa', async () => {
+    await Promise.all([bruno.votar('8'), bruno.votar('☕')]);
+    await estavel();
+    expect(ana.pausa()).toMatchObject({ tentativa: 1, estado: 'pendente', total: 1 });
+    expect(ana.aguardandoPausa()).toBe(false);
+    expect(bruno.aguardandoPausa()).toBe(true);
+    await bruno.votar('5');
+    await ana.votar('13');
+    await estavel();
+    expect(bruno.meuVoto()).toBe('8');
+    expect(ana.meuVoto()).toBe('13');
+    expect(await ana.revelar()).toBe(false);
+    await expect(bruno.decidirPausa(1, 10)).rejects.toThrow();
+    await ana.decidirPausa(1, 10);
+    await estavel();
+    expect(bruno.pausa()).toMatchObject({ estado: 'ativa', minutos: 10 });
+    expect(ana.baralhoBloqueado()).toBe(true);
+    await ana.votar('8');
+    await expect(bruno.encerrarPausa(1)).rejects.toThrow();
+    await ana.encerrarPausa(1);
+    await estavel();
+    expect(bruno.pausa()).toBeUndefined();
+    expect(bruno.sala()?.ciclo).toBe(1);
+    await ana.revelar();
+    await estavel();
+    expect(ana.votosDaRodada().map(v => v.valor)).toEqual(['13', '8']);
+  });
+
+  it('não perde o pedido entre abas nem aceita uma decisão de outra tentativa', async () => {
+    const aba = await abrirComo('bruno');
+    await Promise.all([bruno.votar('☕'), aba.votar('☕')]);
+    await estavel();
+    expect(ana.pausa()?.total).toBe(1);
+    expect(bruno.aguardandoPausa()).toBe(true);
+    expect(aba.aguardandoPausa()).toBe(true);
+    await ana.decidirPausa(1, 0);
+    await estavel();
+    expect(aba.baralhoBloqueado()).toBe(false);
+    await bruno.votar('☕');
+    await estavel();
+    await expect(ana.decidirPausa(1, 5)).rejects.toThrow();
+    expect(ana.pausa()).toMatchObject({ tentativa: 2, estado: 'pendente', total: 1 });
+    await ana.decidirPausa(2, 0);
+    await estavel();
+  });
+
+  it('não envia o pedido de café se o voto ainda em trânsito falhar', async () => {
+    vi.spyOn(console, 'error').mockReturnValue();
+    const pedir = vi.spyOn(repositorio, 'pedirPausa');
+    repositorio.proximaFalha = new OperacaoInvalidaError('Falha no envio.');
+    await Promise.all([bruno.votar('5'), bruno.votar('☕')]);
+    await estavel();
+    expect(pedir).not.toHaveBeenCalled();
+    expect(bruno.baralhoBloqueado()).toBe(false);
+  });
+
   it('retira o voto ao escolher a mesma carta', async () => {
     await bruno.votar('8');
     await estavel();

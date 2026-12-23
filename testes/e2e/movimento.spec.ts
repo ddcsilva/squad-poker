@@ -57,8 +57,8 @@ test('só a lista que estava aberta acompanha o giro, e o consenso destaca o sel
   const ana = await pessoa('Ana');
   const bruno = await pessoa('Bruno', { viewport: { width: 390, height: 844 }, hasTouch: true });
   await bruno.entrar(await ana.criarSala());
-  await ana.votar('Preciso de uma pausa');
-  await bruno.carta('Preciso de uma pausa').tap();
+  await ana.votar('Não sei estimar');
+  await bruno.carta('Não sei estimar').tap();
   await bruno.clicar('Pessoas (2)');
   await expect(bruno.participantes.getByRole('img')).toHaveCount(0);
   await expect(ana.page.getByText('Todos votaram', { exact: true })).toBeVisible();

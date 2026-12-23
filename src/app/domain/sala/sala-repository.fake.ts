@@ -1,5 +1,6 @@
 import { filter, map, Observable, startWith, Subject } from 'rxjs';
 import { conferirEdicao, EdicaoPontuacao } from './pontuacao';
+import { DecisaoPausa, decidirPausa, RegistroPausa, tipoDePedido } from './pausa';
 import { CORES } from './cores';
 import { SalaEncerradaError, SalaNaoEncontradaError } from './sala-errors';
 import type { ResultadoDaRodada, SalaRepository } from './sala-repository';
@@ -9,6 +10,7 @@ interface Registro {
   sala: Sala;
   participantes: Participante[];
   votos: Map<number, Record<string, string>>;
+  pausas: Map<number, { resumo: RegistroPausa; pedidos: Set<string> }>;
   rodadas: Rodada[];
 }
 
@@ -42,12 +44,57 @@ export class SalaRepositoryFake implements SalaRepository {
     return this.observar(codigo, ({ rodadas }) => [...rodadas]);
   }
 
+  observarPausa(codigo: string, ciclo: number): Observable<RegistroPausa | undefined> {
+    return this.observar(codigo, ({ pausas }) => pausas.get(ciclo)?.resumo);
+  }
+
+  observarComprovante(codigo: string, ciclo: number, uid: string): Observable<number | undefined> {
+    return this.observar(codigo, ({ pausas }) => {
+      const pausa = pausas.get(ciclo);
+      return pausa?.pedidos.has(uid) ? pausa.resumo.tentativa : undefined;
+    });
+  }
+
+  async horaServidor(): Promise<number> {
+    return Date.now();
+  }
+
+  async pedirPausa(codigo: string, ciclo: number, uid: string, tentativa: number): Promise<void> {
+    this.alterar(codigo, ({ pausas }) => {
+      const atual = pausas.get(ciclo);
+      const recibo = atual?.pedidos.has(uid) ? atual.resumo.tentativa : undefined;
+      const pedido = tipoDePedido(atual?.resumo, tentativa, recibo);
+      if (pedido === 'abrir') {
+        pausas.set(ciclo, {
+          resumo: { tentativa, estado: 'pendente', total: 1, minutos: 0, inicio: Date.now() },
+          pedidos: new Set([uid]),
+        });
+      } else if (pedido === 'aderir' && atual) {
+        atual.pedidos.add(uid);
+        atual.resumo = { ...atual.resumo, total: atual.pedidos.size };
+      }
+    });
+  }
+
+  async responderPausa(codigo: string, ciclo: number, tentativa: number, decisao: DecisaoPausa): Promise<void> {
+    this.alterar(codigo, ({ pausas }) => {
+      const atual = pausas.get(ciclo)!;
+      const mudanca = decidirPausa(atual.resumo, tentativa, decisao);
+      atual.resumo = {
+        ...atual.resumo,
+        ...mudanca,
+        inicio: mudanca.estado === 'ativa' ? Date.now() : atual.resumo.inicio,
+      };
+    });
+  }
+
   async criar(codigo: string, descricao: string, dono: Identificacao): Promise<void> {
     this.falharSePedido();
     this.salas.set(codigo, {
       sala: { codigo, donoId: dono.id, descricao, status: 'votando', rodada: 1, ciclo: 1, pontuacaoFinal: '' },
       participantes: [],
       votos: new Map(),
+      pausas: new Map(),
       rodadas: [],
     });
     await this.entrar(codigo, dono);

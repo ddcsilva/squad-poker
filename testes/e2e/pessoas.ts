@@ -34,7 +34,8 @@ export class Pessoa {
     await this.clicar('Entrar na sala');
     const meuNome = this.participantes.filter({ hasText: '(você)' }).filter({ hasText: this.nome });
     const abrirPainel = this.page.getByRole('button', { name: /^Pessoas \(/ });
-    await expect(meuNome.or(abrirPainel)).toBeVisible();
+    const pausa = this.page.getByRole('dialog', { name: 'Pausa para o café' });
+    await expect(meuNome.or(abrirPainel).or(pausa).first()).toBeVisible();
   }
 
   carta(nome: string): Locator {
@@ -60,7 +61,7 @@ interface Fixtures {
   /** Abre um navegador novo para a pessoa. */
   pessoa: (nome: string, opcoes?: BrowserContextOptions) => Promise<Pessoa>;
   /** Para testes que provocam falhas de rede. Nos outros, um erro no console reprova o teste. */
-  toleraErros: boolean;
+  toleraErros: boolean | RegExp;
 }
 
 export const test = base.extend<Fixtures>({
@@ -81,7 +82,10 @@ export const test = base.extend<Fixtures>({
     });
 
     // Antes de fechar os navegadores: depois disso o Playwright já teria descartado a gravação do teste.
-    if (!toleraErros) expect.soft(erros, 'erros no console').toEqual([]);
+    if (toleraErros !== true) {
+      const inesperados = toleraErros ? erros.filter(erro => !toleraErros.test(erro)) : erros;
+      expect.soft(inesperados, 'erros no console').toEqual([]);
+    }
     await Promise.all(contextos.map(contexto => contexto.close()));
   },
 });

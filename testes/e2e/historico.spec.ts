@@ -7,9 +7,14 @@ let ana: Pessoa;
 test.beforeEach(async ({ pessoa }) => {
   ana = await pessoa('Ana');
   await ana.criarSala();
-  await ana.votar('Preciso de uma pausa');
+  await ana.votar('Não sei estimar');
   await expect(ana.page.getByText('Todos votaram', { exact: true })).toBeVisible();
   await ana.clicar('Revelar votos');
+  // No editor, café continua sendo uma pontuação válida, sem iniciar uma pausa.
+  await ana.pontuacao.click();
+  await ana.clicar('Preciso de uma pausa', ana.dialogo);
+  await ana.clicar('Salvar');
+  await expect(ana.pontuacao).toHaveAccessibleDescription('☕');
   await ana.clicar('Nova rodada');
   await ana.page.getByLabel('O que o time vai estimar agora?').fill('Recuperar senha');
   await ana.clicar('Iniciar rodada');

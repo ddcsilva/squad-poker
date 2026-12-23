@@ -81,6 +81,7 @@ export class Votacao {
 
   protected readonly orientacao = computed(() => {
     if (this.store.eu()?.tipo !== 'participante') return 'Você acompanha como espectador';
+    if (this.store.aguardandoPausa()) return 'Aguardando resposta do moderador';
     const voto = this.store.meuVoto();
     if (!voto) return 'Escolha uma carta';
     const envio = this.conexao.online() ? '' : '. Será enviado quando a internet voltar. Não feche a página.';

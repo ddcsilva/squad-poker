@@ -1,0 +1,35 @@
+.intervalo {
+  gap: clamp(0.65rem, 2.3dvh, 1.5rem);
+}
+
+.relogio {
+  width: clamp(11rem, min(78vw, 100dvh - 19rem), 34rem);
+}
+
+@media (height < 36rem) {
+  .intervalo h2 {
+    font-size: 1.25rem;
+    line-height: 1.4;
+  }
+  .intervalo app-icone {
+    font-size: 1.5rem;
+  }
+}
+
+/* Em celulares deitados, a descrição e o botão ficam ao lado do relógio. */
+@media (height <= 30rem) and (width >= 32rem) {
+  .intervalo {
+    grid-template-rows: 1fr 1fr;
+    grid-template-columns: 1fr 1fr;
+    align-self: center;
+    width: min(100%, 50rem);
+  }
+  .intervalo h2 {
+    align-self: end;
+  }
+  .relogio {
+    grid-area: 1 / 2 / 3 / 3;
+    align-self: center;
+    width: min(44vw, 100dvh - 5rem);
+  }
+}

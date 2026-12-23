@@ -53,13 +53,14 @@
           <h2 #titulo id="titulo-rodada" tabindex="-1" class="text-sm font-medium text-texto-suave sm:text-base">
             Rodada {{ sala.rodada }}
           </h2>
-          <p class="text-sm font-medium text-marca-texto sm:text-base">{{ orientacao() }}</p>
+          <p role="status" class="text-sm font-medium text-marca-texto sm:text-base">{{ orientacao() }}</p>
         </div>
 
         @if (store.eu()?.tipo === 'participante') {
           <app-baralho
             [class.baralho-volta]="transicao() === 'reiniciar'"
-            [bloqueado]="store.ocupado()"
+            [bloqueado]="store.baralhoBloqueado()"
+            [class.opacity-60]="store.aguardandoPausa()"
             [escolhida]="store.meuVoto()"
             (escolher)="store.votar($event)" />
         } @else {

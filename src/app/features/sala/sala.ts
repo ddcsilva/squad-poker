@@ -6,13 +6,14 @@ import { Avisos } from '@shared/ui/avisos/avisos';
 import { Botao } from '@shared/ui/botao/botao';
 import { Icone } from '@shared/ui/icone/icone';
 import { CabecalhoSala } from './cabecalho/cabecalho-sala';
+import { Pausa } from './pausa/pausa';
 import { SalaStore } from './sala-store';
 
 /** Moldura da sala: cabeçalho, abas e a página aberta. */
 @Component({
   selector: 'app-sala',
   host: { class: 'flex flex-1 flex-col' },
-  imports: [Botao, CabecalhoSala, Icone, RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [Botao, CabecalhoSala, Icone, Pausa, RouterLink, RouterLinkActive, RouterOutlet],
   providers: [SalaStore],
   templateUrl: './sala.html',
 })

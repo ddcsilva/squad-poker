@@ -1,0 +1,139 @@
+<dialog
+  #janela
+  closedby="none"
+  (cancel)="$event.preventDefault()"
+  [attr.aria-labelledby]="pausaVisivel() ? 'titulo-pausa' : null"
+  class="m-auto overscroll-contain text-texto backdrop:bg-black/50 backdrop:backdrop-blur-[2px]"
+  [class]="
+    pausaVisivel()?.estado === 'ativa'
+      ? 'h-dvh max-h-none w-full max-w-none bg-fundo'
+      : 'w-[min(26rem,calc(100vw-2rem))] dialogo-abre rounded-2xl border border-borda bg-superficie p-5 shadow-2xl sm:p-6'
+  ">
+  @if (pausaVisivel(); as pausa) {
+    @if (pausa.estado === 'pendente') {
+      <h2 #titulo id="titulo-pausa" tabindex="-1" class="flex items-center gap-2 text-xl font-semibold tracking-tight">
+        <app-icone nome="cafe" class="text-marca-texto" />
+        Pedido de pausa
+      </h2>
+      <p role="status" class="mt-2 text-texto-suave">
+        {{ pausa.total === 1 ? 'Uma pessoa solicitou uma pausa.' : pausa.total + ' pessoas solicitaram uma pausa.' }}
+      </p>
+      <fieldset class="mt-5" [disabled]="store.ocupado()">
+        <legend class="mb-2 text-sm font-medium">Escolha a duração do intervalo</legend>
+        <div class="grid grid-cols-3 gap-2">
+          @for (opcao of duracoes; track opcao) {
+            <button
+              type="button"
+              class="min-h-11 rounded-lg border border-contorno text-sm font-medium transition-colors hover:border-marca-texto aria-pressed:border-marca aria-pressed:bg-marca aria-pressed:text-white sm:text-base"
+              [attr.aria-pressed]="minutos() === opcao"
+              (click)="minutos.set(opcao)">
+              {{ opcao }} min
+            </button>
+          }
+        </div>
+      </fieldset>
+      <p class="mt-3 flex justify-between gap-2 text-sm text-texto-suave">
+        Tempo para responder
+        <span role="timer" class="font-medium tabular-nums">{{ tempo() }}</span>
+      </p>
+      @if (falha()) {
+        <p role="alert" class="mt-3 text-sm text-perigo-texto">{{ falha() }}</p>
+      }
+      <div class="mt-5 flex justify-end gap-2 text-sm max-sm:[&>button]:grow">
+        <button
+          type="button"
+          appBotao="secundario"
+          [disabled]="store.ocupado()"
+          (click)="responder(pausa.tentativa, 0)">
+          Recusar
+        </button>
+        <button
+          type="button"
+          appBotao
+          [disabled]="!minutos() || store.ocupado()"
+          (click)="responder(pausa.tentativa, minutos())">
+          Iniciar pausa
+        </button>
+      </div>
+    } @else if (pausa.estado === 'ativa') {
+      <div class="flex min-h-dvh flex-col text-center">
+        <header
+          class="flex min-h-14 items-center gap-1.5 border-b border-borda bg-superficie px-4 font-semibold tracking-tight md:min-h-16 md:px-6 md:text-xl [@media(max-height:30rem)]:min-h-11">
+          <img src="/marca.svg" alt="" class="size-8 md:size-9" />
+          <span translate="no">Squad Poker</span>
+          <span class="ms-auto text-sm font-normal tracking-normal text-texto-suave"
+            >Rodada {{ store.sala()?.rodada }}</span
+          >
+        </header>
+        <div class="intervalo grid grow place-content-center justify-items-center p-3">
+          <h2 #titulo id="titulo-pausa" tabindex="-1" class="text-2xl font-semibold tracking-tight md:text-3xl">
+            <app-icone nome="cafe" class="mx-auto mb-2 block! text-[2rem] text-marca-texto" />
+            Pausa para o café
+          </h2>
+          <div class="relogio [container-type:inline-size] relative grid aspect-square place-items-center">
+            <svg
+              class="absolute inset-0 size-full -rotate-90 fill-none stroke-borda"
+              viewBox="0 0 240 240"
+              stroke-width="5"
+              aria-hidden="true">
+              <circle cx="120" cy="120" r="115" />
+              <circle
+                cx="120"
+                cy="120"
+                r="115"
+                pathLength="100"
+                stroke-dasharray="100"
+                stroke-linecap="round"
+                class="stroke-marca-texto motion-safe:transition-[stroke-dashoffset] motion-safe:duration-1000 motion-safe:ease-linear"
+                [attr.stroke-dashoffset]="100 - (pausa.segundos * 100) / (pausa.minutos * 60)" />
+            </svg>
+            <div>
+              <p role="timer" class="text-[21cqi] leading-tight font-semibold tracking-[-0.06em] tabular-nums">
+                {{ tempo() }}
+              </p>
+              <p class="text-[clamp(0.8rem,5cqi,1.25rem)] text-texto-suave">
+                Voltamos às {{ pausa.fim | date: "HH'h'mm" }}
+              </p>
+            </div>
+          </div>
+          <div class="text-sm text-texto-suave md:text-base">
+            <p>Os votos estão guardados.</p>
+            @if (!conexao.online()) {
+              <p role="status">Sem conexão. Tempo aproximado.</p>
+            }
+            @if (store.souDono()) {
+              <button
+                type="button"
+                appBotao="secundario"
+                class="mt-4 bg-superficie text-texto"
+                aria-haspopup="dialog"
+                (click)="confirmando.set(true)">
+                Encerrar pausa
+              </button>
+            }
+          </div>
+        </div>
+      </div>
+      @if (confirmando()) {
+        <app-dialogo
+          titulo="Encerrar a pausa agora?"
+          #confirmacao
+          [bloqueado]="store.ocupado()"
+          (fechou)="confirmando.set(false); falha.set('')">
+          <p class="text-texto-suave">Todos voltarão à rodada com os votos preservados.</p>
+          @if (falha()) {
+            <p role="alert" class="mt-3 text-sm text-perigo-texto">{{ falha() }}</p>
+          }
+          <div class="mt-5 flex justify-end gap-2 text-sm max-sm:[&>button]:grow">
+            <button type="button" appBotao="secundario" [disabled]="store.ocupado()" (click)="confirmacao.fechar()">
+              Cancelar
+            </button>
+            <button type="button" appBotao [ocupado]="store.ocupado()" (click)="responder(pausa.tentativa, 'encerrar')">
+              Encerrar
+            </button>
+          </div>
+        </app-dialogo>
+      }
+    }
+  }
+</dialog>

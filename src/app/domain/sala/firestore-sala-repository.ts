@@ -9,7 +9,9 @@ import {
   DocumentReference,
   DocumentSnapshot,
   getDoc,
+  getDocFromServer,
   getDocs,
+  increment,
   onSnapshot,
   Query,
   QuerySnapshot,
@@ -20,7 +22,8 @@ import {
   waitForPendingWrites,
   writeBatch,
 } from 'firebase/firestore';
-import { map, Observable } from 'rxjs';
+import { filter, map, Observable } from 'rxjs';
+import { DecisaoPausa, decidirPausa, RegistroPausa, tipoDePedido } from './pausa';
 import { conferirEdicao, EdicaoPontuacao } from './pontuacao';
 import { escolherCor } from './cores';
 import { OperacaoInvalidaError, SalaEncerradaError, SalaNaoEncontradaError } from './sala-errors';
@@ -39,6 +42,8 @@ const LIMITE_ESPERA_VOTO_MS = 5000;
  *   salas/{codigo}
  *     participantes/{uid}
  *     votacoes/{ciclo}/votos/{uid}
+ *     votacoes/{ciclo}/pausas/atual
+ *       comprovantes/{uid}
  *     rodadas/{numero}
  */
 @Service()
@@ -68,6 +73,79 @@ export class FirestoreSalaRepository implements SalaRepository {
   observarRodadas(codigo: string): Observable<Rodada[]> {
     return observar(collection(this.refSala(codigo), 'rodadas')).pipe(
       map(({ docs }) => docs.map(lerRodada).sort((a, b) => a.numero - b.numero))
+    );
+  }
+
+  observarPausa(codigo: string, ciclo: number): Observable<RegistroPausa | undefined> {
+    return observar(this.refPausa(codigo, ciclo)).pipe(
+      filter(documento => !documento.metadata.hasPendingWrites),
+      map(lerPausa)
+    );
+  }
+
+  observarComprovante(codigo: string, ciclo: number, uid: string): Observable<number | undefined> {
+    return observar(doc(this.refPausa(codigo, ciclo), 'comprovantes', uid)).pipe(map(doc => doc.get('tentativa')));
+  }
+
+  /** Estima a hora do servidor pela metade da ida e volta da escrita.
+   * O documento é privado e reutilizado. A contagem em si não acessa o banco. */
+  horaServidor(uid: string): Promise<number> {
+    return comServidor(async () => {
+      const ref = doc(this.firestore, 'relogios', uid);
+      const antes = performance.now();
+      await runTransaction(this.firestore, async tx => {
+        tx.set(ref, { agora: serverTimestamp() });
+      });
+      const meio = (antes + performance.now()) / 2;
+      const hora = (await getDocFromServer(ref)).get('agora') as Timestamp;
+      return hora.toMillis() + (performance.now() - meio);
+    });
+  }
+
+  pedirPausa(codigo: string, ciclo: number, uid: string, tentativa: number): Promise<void> {
+    const ref = this.refPausa(codigo, ciclo);
+    const comprovante = doc(ref, 'comprovantes', uid);
+    const enviar = (pendente?: RegistroPausa) =>
+      runTransaction(this.firestore, async tx => {
+        // Ao aderir, a regra valida a tentativa no mesmo lote do incremento. Não vincular
+        // essa segunda tentativa à versão do total permite adesões simultâneas.
+        const [atual, meu] = await Promise.all([pendente ?? tx.get(ref).then(lerPausa), tx.get(comprovante)]);
+        const pedido = tipoDePedido(atual, tentativa, meu.get('tentativa'));
+        if (pedido === 'duplicado') return;
+        if (pedido === 'abrir') {
+          tx.set(ref, {
+            tentativa,
+            estado: 'pendente',
+            inicio: serverTimestamp(),
+            minutos: 0,
+            total: 1,
+          });
+        } else {
+          tx.update(ref, { total: increment(1) });
+        }
+        tx.set(comprovante, { tentativa });
+      });
+    return comServidor(async () => {
+      try {
+        await enviar();
+      } catch (erro) {
+        // Dois primeiros pedidos podem ler a mesma ausência. O Firestore pode validar o
+        // comprovante contra o contador já criado antes de detectar o conflito de versão.
+        if (!(erro instanceof FirebaseError) || erro.code !== 'permission-denied') throw erro;
+        const agora = lerPausa(await getDocFromServer(ref));
+        if (agora?.tentativa !== tentativa || agora.estado !== 'pendente') throw erro;
+        await enviar(agora);
+      }
+    });
+  }
+
+  responderPausa(codigo: string, ciclo: number, tentativa: number, decisao: DecisaoPausa): Promise<void> {
+    const ref = this.refPausa(codigo, ciclo);
+    return comServidor(() =>
+      runTransaction(this.firestore, async tx => {
+        const mudanca = decidirPausa(lerPausa(await tx.get(ref)), tentativa, decisao);
+        tx.update(ref, mudanca.estado === 'ativa' ? { ...mudanca, inicio: serverTimestamp() } : mudanca);
+      })
     );
   }
 
@@ -246,6 +324,17 @@ export class FirestoreSalaRepository implements SalaRepository {
   private refVoto(codigo: string, ciclo: number, uid: string): DocumentReference {
     return doc(this.refSala(codigo), 'votacoes', `${ciclo}`, 'votos', uid);
   }
+
+  private refPausa(codigo: string, ciclo: number): DocumentReference {
+    return doc(this.refSala(codigo), 'votacoes', String(ciclo), 'pausas', 'atual');
+  }
+}
+
+function lerPausa(documento: DocumentSnapshot): RegistroPausa | undefined {
+  const dados = documento.data();
+  if (!dados) return undefined;
+  const { tentativa, estado, total, minutos, inicio } = dados;
+  return { tentativa, estado, total, minutos, inicio: (inicio as Timestamp).toMillis() };
 }
 
 function observar(ref: DocumentReference): Observable<DocumentSnapshot>;
