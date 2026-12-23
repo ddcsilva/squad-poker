@@ -1,21 +1,16 @@
-<div
-  class="grid grid-cols-3 gap-2.5 min-[480px]:grid-cols-5 sm:gap-3 lg:grid-cols-9 lg:gap-2"
-  role="group"
-  aria-label="Escolha seu voto">
+<div class="baralho" role="group" aria-label="Escolha seu voto">
   @for (carta of cartas; track carta.valor) {
     <button
       #botaoCarta
       type="button"
-      class="group rounded-xl transition-transform duration-200 ease-out hover:-translate-y-1.5 active:translate-y-0 active:scale-[0.97] aria-pressed:-translate-y-2.5"
+      class="rounded-[10px]"
       [title]="carta.significado"
+      [disabled]="bloqueado()"
       [attr.aria-label]="carta.significado"
       [attr.aria-pressed]="carta.valor === escolhida()"
       (keydown)="moverFoco($event, $index)"
       (click)="escolher.emit(carta.valor)">
-      <app-carta-poker
-        class="group-hover:border-marca-texto group-hover:shadow-md group-aria-pressed:border-marca-forte"
-        [valor]="carta.valor"
-        [selecionada]="carta.valor === escolhida()" />
+      <app-carta-poker [valor]="carta.valor" [selecionada]="carta.valor === escolhida()" />
     </button>
   }
 </div>

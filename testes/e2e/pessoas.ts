@@ -32,7 +32,9 @@ export class Pessoa {
     await this.page.getByLabel('Seu nome').fill(this.nome);
     await this.page.getByText(tipo, { exact: true }).click();
     await this.clicar('Entrar na sala');
-    await expect(this.participantes.filter({ hasText: '(você)' })).toContainText(this.nome);
+    const meuNome = this.participantes.filter({ hasText: '(você)' }).filter({ hasText: this.nome });
+    const abrirPainel = this.page.getByRole('button', { name: /^Pessoas \(/ });
+    await expect(meuNome.or(abrirPainel)).toBeVisible();
   }
 
   carta(nome: string): Locator {

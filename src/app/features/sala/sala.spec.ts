@@ -127,6 +127,26 @@ describe('Sala', () => {
     expect(tela.botoes('Copiar link')).toHaveLength(1);
   });
 
+  it('preserva a nova pontuação que o moderador digita enquanto a anterior é salva', async () => {
+    const { tela } = await abrirVotacaoRevelada();
+    const salvar = repositorio.definirPontuacao.bind(repositorio);
+    let confirmar!: () => void;
+    const pendente = new Promise<void>(resolver => (confirmar = resolver));
+    vi.spyOn(repositorio, 'definirPontuacao').mockImplementationOnce(async (codigo, valor) => {
+      await pendente;
+      await salvar(codigo, valor);
+    });
+
+    await tela.preencher('Pontuação final', '5');
+    const campo = tela.campo('Pontuação final');
+    campo.value = '6,5';
+    campo.dispatchEvent(new Event('input', { bubbles: true }));
+    confirmar();
+    await estabilizar();
+
+    expect(campo.value).toBe('6,5');
+  });
+
   it('volta à pontuação sugerida quando o moderador apaga a dele', async () => {
     const { tela } = await abrirVotacaoRevelada();
     await tela.preencher('Pontuação final', '13');

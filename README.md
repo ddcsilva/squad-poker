@@ -1,11 +1,11 @@
-# ♠️ Squad Poker
+# <img src="public/marca.svg" alt="" width="36" height="36"> Squad Poker
 
 [![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT%20%2B%20Commons%20Clause-blue)](LICENSE.md)
 [![Angular](https://img.shields.io/badge/Angular-22-red)](https://angular.dev)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind-4-38B2AC)](https://tailwindcss.com)
 [![Firebase](https://img.shields.io/badge/Firebase-Firestore-FFA611)](https://firebase.google.com)
 
-**Planning Poker para times ágeis: crie uma sala, envie o convite e vote. Sem cadastro.**
+**Planning Poker para times ágeis.** Crie uma sala, envie o convite e vote sem cadastro.
 
 Use em <https://squad-poker.web.app>.
 
@@ -14,11 +14,14 @@ Use em <https://squad-poker.web.app>.
 ## ✨ O que dá para fazer
 
 - Criar uma sala e convidar o time por link ou por um código de 8 caracteres.
-- Votar em tempo real ou acompanhar como espectador.
+- Votar em tempo real com uma das nove cartas ou acompanhar como espectador.
+- No celular, abrir o painel de pessoas para ver quem já votou e recolhê-lo para voltar ao baralho.
 - Revelar os votos quando o moderador decidir. Até lá, ninguém vê a carta dos outros.
 - Definir a pontuação final a partir da sugestão calculada com os votos, com destaque para consenso.
 - Consultar as rodadas concluídas (com total de pontos da sessão) e exportá-las em PDF ou imagem.
 - Instalar o app no celular ou no computador e escolher entre tema claro e escuro.
+
+O baralho segue o desenho da marca [Cartas em conversa](public/marca.svg). Escolha **1, 2, 3, 5, 8, 13 ou 21** para estimar o esforço, **?** se ainda não souber estimar ou **☕** para pedir uma pausa.
 
 ## 🚀 Como rodar
 
@@ -49,7 +52,11 @@ Cada navegador é uma pessoa, mesmo com várias abas abertas. Para votar com mai
 | `npm run build`         | Gera o build de produção em `dist/` (exige a [configuração](#-publicação)) |
 | `npm run deploy:regras` | Publica `firestore.rules` no projeto `squad-poker` do Firebase             |
 
-Antes do primeiro `npm run e2e`, instale o navegador com `npx playwright install chromium`. Os comandos `start`, `test:regras` e `e2e` usam as mesmas portas, então rode um por vez.
+### Testes locais
+
+Todos os testes, o lint e a verificação de formatação rodam exclusivamente na sua máquina. Antes de enviar uma alteração, siga a [sequência de verificações locais](AGENTS.md). Para rodar os testes unitários uma única vez, use `npm test -- --watch=false`.
+
+Instale o Chromium com `npx playwright install chromium` antes do primeiro `npm run e2e`. Encerre `npm start` antes de executar `npm run test:regras` e `npm run e2e`, um por vez. Os três comandos usam a mesma porta do emulador do Firestore no projeto local `demo-squad-poker`.
 
 ## 🗂️ Organização
 
@@ -95,7 +102,9 @@ O arquivo `firestore.rules` garante que:
 
 ## 🚢 Publicação
 
-Cada push na `main` vai para o site no ar, depois de passar pelo lint e por todos os testes. Um pull request aberto a partir deste repositório ganha um endereço temporário, que usa o mesmo banco de dados do site. Os de forks passam só pelos testes.
+O GitHub Actions compila e publica o app no Firebase Hosting. Um push na `main` atualiza o site. Um pull request deste repositório ganha uma prévia temporária. Pull requests de forks não geram prévias. Alterações restritas a arquivos Markdown na raiz, testes ou configurações de testes, lint e formatação não acionam a publicação.
+
+**As prévias usam o banco de produção.** Para testar com dados descartáveis, use os emuladores locais.
 
 O projeto do Firebase precisa de uma preparação, feita uma vez:
 

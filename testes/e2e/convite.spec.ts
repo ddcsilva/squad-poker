@@ -80,3 +80,19 @@ test('um código que não existe é explicado, no link e no formulário', async 
   await page.keyboard.press('Enter');
   await expect(page.getByText('Nenhuma sala com esse código')).toBeVisible();
 });
+
+test('a mesma pessoa vê a troca e a retirada do voto em outra aba', async ({ pessoa }) => {
+  const ana = await pessoa('Ana');
+  await ana.criarSala();
+  await ana.votar('5');
+  await expect(ana.page.getByText('Todos votaram', { exact: true })).toBeVisible();
+
+  const outraAba = await ana.page.context().newPage();
+  await outraAba.goto(ana.page.url());
+  await expect(outraAba.getByText('Seu voto: 5')).toBeVisible();
+  await outraAba.getByRole('button', { name: '8', exact: true }).click();
+  await expect(ana.carta('8')).toHaveAttribute('aria-pressed', 'true');
+  await ana.carta('8').click();
+  await expect(outraAba.getByText('Escolha uma carta')).toBeVisible();
+  await expect(outraAba.getByText('0 de 1 votaram', { exact: true })).toBeVisible();
+});

@@ -1,33 +1,56 @@
 import { Component, computed, input } from '@angular/core';
-import { Icone } from '../icone/icone';
-import { ValorCarta } from './valor-carta';
+import { TRACO_CAFE } from './desenhos';
 
-/**
- * Frente de uma carta de Planning Poker. A largura vem de quem a usa; os índices de canto e o
- * tamanho do valor escalam sozinhos via container query, mantendo sempre a proporção de baralho.
- */
+/** Cada face é um SVG local. A carta herda as cores do tema e não depende de requisições de imagem. */
 @Component({
   selector: 'app-carta-poker',
-  imports: [Icone, ValorCarta],
   template: `
-    <span
-      aria-hidden="true"
-      class="pointer-events-none absolute border"
-      [class]="classesMoldura()"
-      [attr.data-valor]="mostrarCantoTexto() ? valor() : null">
-      @if (mostrarCantoCafe()) {
-        <app-icone nome="cafe" aria-hidden="true" class="absolute top-[5cqi] left-[7cqi] text-[15cqi] opacity-70" />
-        <app-icone
-          nome="cafe"
-          aria-hidden="true"
-          class="absolute right-[7cqi] bottom-[5cqi] rotate-180 text-[15cqi] opacity-70" />
+    <svg
+      viewBox="0 0 100 140"
+      class="pointer-events-none absolute inset-0 size-full"
+      fill="currentColor"
+      role="img"
+      [attr.aria-label]="valor() === '☕' ? 'Café' : valor()">
+      @if (!compacta() && valor() !== '–') {
+        <g [class]="selecionada() ? '' : 'text-marca-texto'" fill="currentColor" opacity=".8">
+          @for (canto of cantos; track canto) {
+            <g [attr.transform]="canto">
+              <rect x="1" y="2" width="6" height="10" rx="1.6" transform="rotate(-19 4 7)" opacity=".45" />
+              <rect x="5" y="2" width="6" height="10" rx="1.6" transform="rotate(12 8 7)" />
+            </g>
+          }
+        </g>
       }
-    </span>
-    <app-valor-carta class="leading-none" [class]="longo() ? 'text-[30cqi]' : 'text-[44cqi]'" [valor]="valor()" />
+      @if (valor() === '☕') {
+        <path
+          [attr.d]="cafe"
+          transform="translate(28 49) scale(1.8)"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round" />
+      } @else {
+        <text x="50" y="70" dy=".35em" text-anchor="middle" font-weight="640" [attr.font-size]="tamanho()">
+          {{ valor() }}
+        </text>
+      }
+      @if (selecionada()) {
+        <path
+          class="marca-escolha"
+          pathLength="1"
+          d="m76 17 4.5 4.5 9-10"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="3.5"
+          stroke-linecap="round"
+          stroke-linejoin="round" />
+      }
+    </svg>
   `,
   host: {
     class:
-      'relative grid aspect-5/7 place-items-center border font-semibold tabular-nums select-none [container-type:inline-size] transition-[border-color,background-color,box-shadow,color] duration-200',
+      'relative block aspect-5/7 border tabular-nums select-none transition-[border-color,background-color,box-shadow,color,translate,scale] duration-150',
     '[class]': 'classesHost()',
   },
 })
@@ -35,37 +58,24 @@ export class CartaPoker {
   readonly valor = input.required<string>();
   readonly destaque = input(false);
   readonly selecionada = input(false);
-  /** Para miniaturas (como o histórico), sem índices nos cantos. */
   readonly compacta = input(false);
 
-  protected readonly especial = computed(() => this.valor() === '?' || this.valor() === '☕');
-  protected readonly longo = computed(() => this.valor().length > 2);
-  private readonly mostrarCantos = computed(() => !this.compacta() && this.valor() !== '–');
-  protected readonly mostrarCantoTexto = computed(() => this.mostrarCantos() && this.valor() !== '☕');
-  protected readonly mostrarCantoCafe = computed(() => this.mostrarCantos() && this.valor() === '☕');
+  protected readonly cafe = TRACO_CAFE;
+  protected readonly cantos = ['translate(9 8) scale(1.2)', 'translate(91 132) rotate(180) scale(1.2)'];
 
-  protected readonly classesHost = computed(() => {
-    const raio = this.compacta() ? 'rounded-lg' : 'rounded-xl';
-    if (this.selecionada()) {
-      return `${raio} border-marca-forte bg-linear-to-b from-marca to-marca-forte text-white shadow-lg shadow-marca/25`;
-    }
-    if (this.destaque()) {
-      return `${raio} border-marca-texto bg-nevoa/85 text-marca-texto shadow-sm`;
-    }
-    if (this.especial()) {
-      return `${raio} border-borda bg-carta-especial text-texto shadow-xs`;
-    }
-    return `${raio} border-borda bg-superficie text-texto shadow-xs`;
+  /** A pontuação final do histórico também aceita valores como 12,5 e 99,99. */
+  protected readonly tamanho = computed(() => {
+    const comprimento = this.valor().length;
+    if (comprimento > 2) return Math.min(38, Math.floor(136 / comprimento));
+    return this.compacta() ? 52 : 46;
   });
 
-  protected readonly classesMoldura = computed(() => {
-    const base = this.compacta()
-      ? 'inset-[3px] rounded-[calc(var(--radius-lg)-2px)]'
-      : 'inset-[4px] rounded-[calc(var(--radius-xl)-3px)]';
-    const tracejada = this.especial() && !this.selecionada() ? ' border-dashed' : '';
-    const canto = this.mostrarCantoTexto() ? ' carta-canto' : '';
-    if (this.selecionada()) return `${base} border-white/25${canto}`;
-    if (this.destaque()) return `${base} border-marca-texto/25${tracejada}${canto}`;
-    return `${base} border-carta-moldura${tracejada}${canto}`;
+  protected readonly classesHost = computed(() => {
+    const raio = this.compacta() ? 'rounded-md' : 'rounded-[10px]';
+    if (this.selecionada()) {
+      return `${raio} border-marca bg-marca text-white shadow-md forced-colors:forced-color-adjust-none forced-colors:border-[Highlight] forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]`;
+    }
+    if (this.destaque()) return `${raio} border-marca-texto bg-nevoa text-marca-texto shadow-xs`;
+    return `${raio} border-borda bg-superficie text-texto shadow-xs`;
   });
 }

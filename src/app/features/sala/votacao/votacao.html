@@ -1,20 +1,75 @@
 @if (store.sala(); as sala) {
-  <div class="grid grid-cols-1 gap-x-8 gap-y-8 px-4 py-6 sm:px-6 md:grid-cols-[minmax(0,1fr)_minmax(0,2.25fr)]">
-    <!-- No celular a votação vem antes da lista; em telas largas, a lista fica à esquerda. -->
-    <section class="md:order-last" aria-labelledby="titulo-rodada" [attr.data-revelando]="revelando() ? '' : null">
+  <ng-template #lista>
+    <app-lista-participantes
+      [participantes]="store.participantes()"
+      [noPainel]="compacta()"
+      [meuId]="store.eu()?.id"
+      [status]="sala.status"
+      [podeRemover]="store.souDono() && sala.status !== 'encerrada'"
+      (remover)="remover($event)" />
+  </ng-template>
+  @if (!compacta()) {
+    <aside class="relative w-[clamp(17rem,23vw,22rem)] shrink-0">
+      <div
+        class="absolute inset-0 overflow-y-auto overscroll-contain rounded-2xl border border-borda bg-superficie px-5 py-4 shadow-xs">
+        <ng-container [ngTemplateOutlet]="lista" />
+      </div>
+    </aside>
+  } @else if (pessoasAbertas()) {
+    <app-dialogo #painel [titulo]="'Pessoas (' + store.participantes().length + ')'" (fechou)="fecharPessoas()">
+      <button
+        type="button"
+        class="absolute end-3 top-3 grid size-11 place-items-center rounded-xl text-texto-suave hover:bg-nevoa"
+        aria-label="Fechar participantes"
+        (click)="painel.fechar()">
+        <app-icone nome="fechar" />
+      </button>
       <p class="sr-only" role="status">{{ anuncio() }}</p>
+      <ng-container [ngTemplateOutlet]="lista" />
+    </app-dialogo>
+  }
+  <section
+    class="flex min-w-0 flex-1 flex-col"
+    aria-labelledby="titulo-rodada"
+    [attr.data-revelando]="transicao() === 'revelar' ? '' : null">
+    <p class="sr-only" role="status">{{ anuncio() }}</p>
+    <ng-template #abrirPessoas>
+      @if (compacta()) {
+        <button
+          #botaoPessoas
+          type="button"
+          aria-haspopup="dialog"
+          [attr.aria-expanded]="pessoasAbertas()"
+          class="flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg text-sm font-medium text-marca-texto hover:bg-nevoa [@media(max-height:30rem)]:min-h-8"
+          (click)="pessoasAbertas.set(true)">
+          <app-icone nome="pessoas" />
+          Pessoas ({{ store.participantes().length }})
+        </button>
+      }
+    </ng-template>
+    @switch (sala.status) {
+      @case ('votando') {
+        <div class="flex flex-wrap items-center justify-between gap-x-2">
+          <h2 #titulo id="titulo-rodada" tabindex="-1" class="text-sm font-medium text-texto-suave sm:text-base">
+            Rodada {{ sala.rodada }}
+          </h2>
+          <p class="text-sm font-medium text-marca-texto sm:text-base">{{ orientacao() }}</p>
+        </div>
 
-      @switch (sala.status) {
-        @case ('votando') {
-          <div class="mb-5 flex flex-wrap items-baseline justify-between gap-x-4">
-            <h2 #titulo id="titulo-rodada" tabindex="-1" class="text-lg font-medium">Rodada {{ sala.rodada }}</h2>
-            <p class="text-texto-suave">{{ orientacao() }}</p>
+        @if (store.eu()?.tipo === 'participante') {
+          <app-baralho
+            [class.baralho-volta]="transicao() === 'reiniciar'"
+            [bloqueado]="store.ocupado()"
+            [escolhida]="store.meuVoto()"
+            (escolher)="store.votar($event)" />
+        } @else {
+          <div class="my-auto flex flex-col items-center justify-center gap-3 py-4 text-texto-suave">
+            <app-icone nome="olho" class="text-3xl text-marca-texto" />
+            <p class="text-center text-base font-medium">Acompanhe os votos do time</p>
           </div>
+        }
 
-          @if (store.eu()?.tipo === 'participante') {
-            <app-baralho class="mb-6" [escolhida]="store.meuVoto()" (escolher)="store.votar($event)" />
-          }
-
+        <div class="flex items-center justify-between gap-2">
           <p
             class="flex items-center gap-1.5 text-sm"
             [class]="todosVotaram() ? 'font-medium text-sucesso' : 'text-texto-suave'">
@@ -23,65 +78,67 @@
             }
             <span>{{ progresso() }}</span>
           </p>
-          <div class="mt-1.5 h-2 overflow-hidden rounded-full bg-nevoa">
-            <div
-              class="h-full rounded-full transition-[width,background-color] duration-300 ease-out"
-              [class]="todosVotaram() ? 'bg-sucesso' : 'bg-marca'"
-              [style.width.%]="(votaram() / (store.votantes().length || 1)) * 100"></div>
-          </div>
-        }
-        @case ('revelada') {
-          <h2 #titulo id="titulo-rodada" tabindex="-1" class="mb-5 text-lg font-medium">
+          <ng-container [ngTemplateOutlet]="abrirPessoas" />
+        </div>
+        <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-borda">
+          <div
+            class="h-full origin-left rounded-full transition-[transform,background-color] duration-200 ease-out"
+            [class]="todosVotaram() ? 'bg-sucesso' : 'bg-marca'"
+            [class.progresso-completo]="destaqueDaBarra() === 'destacar'"
+            [style.transform]="'scaleX(' + votaram() / (store.votantes().length || 1) + ')'"></div>
+        </div>
+      }
+      @case ('revelada') {
+        <div class="flex items-center justify-between gap-2">
+          <h2 #titulo id="titulo-rodada" tabindex="-1" class="text-base font-medium text-texto-suave sm:text-lg">
             Resultado da rodada {{ sala.rodada }}
           </h2>
-          @if (store.votosCarregados()) {
-            <app-resultado-votacao [votos]="store.votosDaRodada()">
-              @if (store.souDono()) {
-                <app-editar-pontuacao [consenso]="consenso()" />
-              } @else {
-                <app-pontuacao-final [pontuacao]="store.pontuacao()" [consenso]="consenso()" />
-              }
-            </app-resultado-votacao>
-          } @else if (store.erroVotos(); as erro) {
-            <div class="rounded-xl border border-borda bg-nevoa/40 p-6 text-center" role="alert">
-              <p class="font-medium">{{ erro }}</p>
-              <button appBotao="secundario" type="button" class="mt-4" (click)="store.recarregarVotos()">
-                Tentar de novo
-              </button>
+          <ng-container [ngTemplateOutlet]="abrirPessoas" />
+        </div>
+        @if (store.votosCarregados()) {
+          <app-resultado-votacao
+            class="my-auto block py-3 sm:py-5 [@media(max-height:30rem)]:py-0"
+            [detalhar]="false"
+            [votos]="store.votosDaRodada()">
+            @if (store.souDono()) {
+              <app-editar-pontuacao />
+            } @else {
+              <app-pontuacao-final [pontuacao]="store.pontuacao()" />
+            }
+          </app-resultado-votacao>
+        } @else if (store.erroVotos(); as erro) {
+          <div class="rounded-xl border border-borda bg-nevoa/40 p-6 text-center" role="alert">
+            <p class="font-medium">{{ erro }}</p>
+            <button appBotao="secundario" type="button" class="mt-4" (click)="store.recarregarVotos()">
+              Tentar de novo
+            </button>
+          </div>
+        } @else {
+          <div class="flex flex-wrap gap-6" role="status" aria-label="Carregando resultado">
+            <div class="aspect-5/7 w-28 animate-pulse rounded-xl bg-nevoa"></div>
+            <div class="min-w-44 flex-1 space-y-3 py-1">
+              <div class="h-5 w-2/3 animate-pulse rounded bg-nevoa"></div>
+              <div class="h-3 w-full animate-pulse rounded-full bg-nevoa"></div>
+              <div class="h-3 w-3/4 animate-pulse rounded-full bg-nevoa"></div>
             </div>
-          } @else {
-            <div class="flex flex-wrap gap-6" role="status" aria-label="Carregando resultado">
-              <div class="aspect-5/7 w-28 animate-pulse rounded-xl bg-nevoa"></div>
-              <div class="min-w-44 flex-1 space-y-3 py-1">
-                <div class="h-5 w-2/3 animate-pulse rounded bg-nevoa"></div>
-                <div class="h-3 w-full animate-pulse rounded-full bg-nevoa"></div>
-                <div class="h-3 w-3/4 animate-pulse rounded-full bg-nevoa"></div>
-              </div>
-            </div>
-          }
-        }
-        @case ('encerrada') {
-          <h2 #titulo id="titulo-rodada" tabindex="-1" class="text-lg font-medium">Sala encerrada</h2>
-          <p class="mt-1 text-texto-suave">
-            O moderador encerrou esta sala. O histórico das rodadas continua disponível.
-          </p>
-          <div class="mt-6 flex flex-wrap gap-3">
-            <a appBotao routerLink="historico">Ver histórico</a>
-            <a appBotao="secundario" routerLink="/">Voltar ao início</a>
           </div>
         }
       }
-
-      @if (store.souDono() && sala.status !== 'encerrada') {
-        <app-controles-moderacao class="mt-8 block border-t border-borda pt-5" />
+      @case ('encerrada') {
+        <ng-container [ngTemplateOutlet]="abrirPessoas" />
+        <h2 #titulo id="titulo-rodada" tabindex="-1" class="mt-6 text-lg font-medium">Sala encerrada</h2>
+        <p class="mt-1 text-texto-suave">
+          O moderador encerrou esta sala. O histórico das rodadas continua disponível.
+        </p>
+        <div class="mt-6 flex flex-wrap gap-3">
+          <a appBotao routerLink="historico">Ver histórico</a>
+          <a appBotao="secundario" routerLink="/">Voltar ao início</a>
+        </div>
       }
-    </section>
+    }
 
-    <app-lista-participantes
-      [participantes]="store.participantes()"
-      [meuId]="store.eu()?.id"
-      [mostrarVotos]="sala.status !== 'encerrada'"
-      [podeRemover]="store.souDono() && sala.status !== 'encerrada'"
-      (remover)="remover($event)" />
-  </div>
+    @if (store.souDono() && sala.status !== 'encerrada') {
+      <app-controles-moderacao class="mt-[clamp(0.875rem,3dvh,1.75rem)] block [@media(max-height:30rem)]:mt-2" />
+    }
+  </section>
 }

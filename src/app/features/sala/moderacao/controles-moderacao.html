@@ -1,20 +1,44 @@
-<div class="flex flex-wrap items-center gap-3" role="group" aria-label="Controles do moderador">
+<div
+  class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm sm:gap-3 sm:text-base"
+  role="group"
+  aria-label="Controles do moderador">
   @if (store.sala()?.status === 'votando') {
-    <button appBotao type="button" [disabled]="store.ocupado() || !store.votantes().length" (click)="revelar()">
+    <button
+      appBotao
+      class="max-sm:grow max-sm:px-2! sm:min-w-44"
+      type="button"
+      [disabled]="store.ocupado() || !store.votantes().length"
+      (click)="revelar()">
       <app-icone nome="olho" />
       Revelar votos
     </button>
   } @else {
-    <button appBotao type="button" [disabled]="store.ocupado()" (click)="criandoRodada.set(true)">
-      <app-icone nome="mais" />
+    <button
+      appBotao
+      class="max-sm:grow max-sm:px-2! sm:min-w-44"
+      type="button"
+      [disabled]="store.ocupado()"
+      (click)="criandoRodada.set(true)">
+      <app-icone class="max-[360px]:hidden" nome="mais" />
       Nova rodada
     </button>
-    <button appBotao="secundario" type="button" [disabled]="store.ocupado()" (click)="store.votarDeNovo()">
-      <app-icone nome="repetir" />
+    <button
+      appBotao="secundario"
+      class="max-sm:grow max-sm:px-2!"
+      type="button"
+      [disabled]="store.ocupado()"
+      (click)="store.votarDeNovo()">
+      <app-icone class="max-[360px]:hidden" nome="repetir" />
       Votar de novo
     </button>
   }
-  <button appBotao="perigo-discreto" type="button" class="ms-auto" [disabled]="store.ocupado()" (click)="encerrar()">
+  <button
+    appBotao="perigo-discreto"
+    type="button"
+    class="ms-auto max-sm:px-2!"
+    [class]="store.sala()?.status === 'revelada' ? 'max-[32rem]:w-full' : ''"
+    [disabled]="store.ocupado()"
+    (click)="encerrar()">
     Encerrar sala
   </button>
 </div>

@@ -6,10 +6,11 @@ import { CartaPoker } from '@shared/ui/carta-poker/carta-poker';
   selector: 'app-baralho',
   imports: [CartaPoker],
   templateUrl: './baralho.html',
-  host: { class: 'block' },
+  styleUrl: './baralho.css',
 })
 export class Baralho {
   readonly escolhida = input<string>();
+  readonly bloqueado = input(false);
   readonly escolher = output<string>();
 
   protected readonly cartas = CARTAS.map(valor => ({ valor, significado: significadoDaCarta(valor) }));

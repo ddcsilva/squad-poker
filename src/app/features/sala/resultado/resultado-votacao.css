@@ -1,0 +1,44 @@
+/* Nas telas mais baixas, a pontuação fica ao lado da apuração, mesmo no celular. */
+@media (width < 30rem) and (height <= 42rem) {
+  .atual .pontuacao {
+    width: 4.5rem;
+  }
+  .atual .resumo {
+    min-width: 0;
+  }
+  .atual .resumo ul {
+    row-gap: 0.25rem;
+  }
+}
+
+/* Quando há muitas escolhas diferentes, distribui as barras em até três colunas. */
+@media (width < 30rem), (height < 44rem) {
+  .atual .muitas {
+    grid-template-columns: repeat(auto-fit, minmax(max(5rem, (100% - 1.5rem) / 3), 1fr));
+    gap: 0.5rem 0.75rem;
+  }
+  .atual .muitas li {
+    grid-template-columns: auto 1fr;
+    gap: 0.125rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  .atual .muitas .quantidade {
+    min-width: 0;
+    font-size: 0.75rem;
+  }
+  .atual .muitas .barra {
+    grid-area: 2 / 1 / 3 / -1;
+    height: 0.25rem;
+  }
+}
+@media (height <= 30rem) {
+  .atual .resumo p {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  .atual .resumo ul {
+    margin-top: 0.25rem;
+    row-gap: 0.25rem;
+  }
+}

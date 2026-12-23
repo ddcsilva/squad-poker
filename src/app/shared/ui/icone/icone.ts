@@ -1,21 +1,22 @@
 import { Component, computed, input } from '@angular/core';
+import { TRACO_CAFE } from '../carta-poker/desenhos';
 
 /** Desenhos em uma grade de 24×24: `traco` é contornado, `cheio` é preenchido. */
 const ICONES = {
   alerta: { traco: 'M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z' },
   avancar: { traco: 'M9 5l7 7-7 7' },
   baixar: { traco: 'M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4' },
-  cafe: { traco: 'M17 9h1a3 3 0 010 6h-1M4 9h13v6a4 4 0 01-4 4H8a4 4 0 01-4-4V9zM8 3v2M12.5 3v2' },
+  cafe: { traco: TRACO_CAFE },
   carregando: { traco: 'M21 12a9 9 0 11-6.2-8.56' },
   cartas: {
     traco: 'M10 7h8a2 2 0 012 2v10a2 2 0 01-2 2h-8a2 2 0 01-2-2V9a2 2 0 012-2zM4 16V5a2 2 0 012-2h8M14 11l2 3-2 3-2-3z',
   },
   certo: { traco: 'M5 13l4 4L19 7' },
   coroa: { cheio: 'M4 17L2 7l6 5 4-8 4 8 6-5-2 10H4zm0 2h16v2H4v-2z' },
-  espada: {
-    cheio:
-      'M9.84 3.06a2.8 2.8 0 0 1 4.31 0l6.89 8.14a4.26 4.26 0 0 1-3.31 6.99c-2.46 0-3.92-1.68-4.26-3.47v2.35c0 1.57 1.12 2.63 2.63 2.63h0.14a1.15 1.15 0 0 1 0 2.3h-8.46a1.15 1.15 0 0 1 0-2.3h0.14c1.51 0 2.63-1.06 2.63-2.63v-2.35c-0.34 1.79-1.85 3.47-4.31 3.47a4.26 4.26 0 0 1-3.31-6.99z',
+  pessoas: {
+    traco: 'M12.5 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M2 20v-1a7 5 0 0 1 14 0v1m0-15a3.5 3.5 0 0 1 0 6.5m3 3q3 1 3 5',
   },
+  historico: { traco: 'M3 4v5h5M3 9a9 9 0 1 1 0 6m9-8v5l3 2' },
   fechar: { traco: 'M6 18L18 6M6 6l12 12' },
   info: { traco: 'M12 16v-4m0-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z' },
   lapis: { traco: 'M4 20h4L19 9a2.1 2.1 0 00-3-3L5 17l-1 3zM14.5 7.5l3 3' },

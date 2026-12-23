@@ -1,27 +1,30 @@
-<!-- As cartas de cada pessoa viram primeiro; a pontuação e o resumo aparecem depois delas. -->
-<div class="flex flex-wrap gap-x-6 gap-y-6 sm:gap-x-8" [style.--atraso]="atrasoDoResumo()">
-  <ng-content />
+<div
+  [class.atual]="!detalhar()"
+  class="flex flex-wrap items-center justify-center gap-x-[clamp(1rem,4vw,3rem)] gap-y-5">
+  <div class="pontuacao w-[clamp(6rem,17dvh,8rem)] shrink-0 pontuacao-entra [@media(max-height:30rem)]:w-16">
+    <ng-content />
+  </div>
 
-  <div class="min-w-44 flex-1 surge-depois">
+  <div class="resumo max-w-xl min-w-[min(100%,15rem)] flex-1 max-sm:text-center">
     @if (consenso()) {
       <p
-        class="mb-2 inline-flex items-center gap-1 rounded-full bg-sucesso-suave px-2.5 py-0.5 text-xs font-medium text-sucesso">
+        class="consenso-pulso mb-2 inline-flex items-center gap-1 rounded-full bg-sucesso-suave px-2.5 py-0.5 text-xs font-medium text-sucesso">
         <app-icone nome="certo" />
         <span>Consenso do time</span>
       </p>
     }
-    <p class="font-medium">{{ resumo() }}</p>
-    <ul class="mt-4 space-y-2.5">
+    <p class="text-sm font-medium sm:text-base lg:text-lg">{{ resumo() }}</p>
+    <ul [class.muitas]="barras().length > 3" class="mt-3 grid gap-y-2 text-sm sm:gap-y-3 sm:text-base">
       @for (barra of barras(); track barra.carta) {
         <li class="grid grid-cols-[2rem_1fr_auto] items-center gap-3">
           <app-valor-carta class="text-center font-medium tabular-nums" [valor]="barra.carta" />
-          <span class="block h-2.5 w-full overflow-hidden rounded-full bg-nevoa">
+          <span class="barra block h-2.5 w-full overflow-hidden rounded-full bg-borda">
             <span
               class="block h-full barra-cresce rounded-full"
               [class]="maisVotadas().includes(barra.carta) ? 'bg-marca' : 'bg-contorno'"
               [style.width.%]="barra.largura"></span>
           </span>
-          <span class="min-w-14 text-end text-sm text-texto-suave tabular-nums">
+          <span class="quantidade min-w-14 text-end text-sm text-texto-suave tabular-nums">
             {{ barra.votos }} {{ barra.votos === 1 ? 'voto' : 'votos' }}
           </span>
         </li>
@@ -30,19 +33,15 @@
   </div>
 </div>
 
-@if (votos().length) {
+@if (detalhar() && votos().length) {
   <h3 class="sr-only">Voto de cada pessoa</h3>
   <ul class="mt-8 grid grid-cols-[repeat(auto-fill,minmax(5.25rem,1fr))] gap-x-3 gap-y-6">
     @for (voto of votos(); track voto.participanteId) {
       <li>
-        <app-carta-poker
-          class="carta-vira w-[4.5rem]"
-          [style.--atraso]="atrasoDaCarta($index)"
-          [valor]="voto.valor"
-          [destaque]="maisVotadas().includes(voto.valor)" />
-        <p class="mt-2 flex items-center gap-1.5">
+        <app-carta-poker class="w-[4.5rem]" [valor]="voto.valor" [destaque]="maisVotadas().includes(voto.valor)" />
+        <p class="mt-2 flex items-baseline gap-1.5">
           <span class="size-2.5 shrink-0 rounded-full" [style.background-color]="voto.cor"></span>
-          <span class="truncate text-sm" [title]="voto.nome">{{ voto.nome }}</span>
+          <span class="min-w-0 text-sm">{{ voto.nome }}</span>
         </p>
       </li>
     }

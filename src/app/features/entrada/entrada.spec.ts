@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
+import { Armazenamento } from '@core/armazenamento/armazenamento';
 import { SalaRepositoryFake } from '@domain/sala/sala-repository.fake';
 import { abrirApp } from '../../../testes/sala-em-memoria';
 
@@ -7,6 +8,20 @@ const CODIGO = 'K7QM2XPD';
 
 describe('Entrada', () => {
   beforeEach(() => localStorage.clear());
+
+  it('lembra a abertura do leque mesmo com o armazenamento de sessão bloqueado', () => {
+    const bloqueio = vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => {
+      throw new DOMException('Acesso bloqueado', 'SecurityError');
+    });
+    try {
+      const armazenamento = TestBed.inject(Armazenamento);
+      expect(armazenamento.jaExibidoNaAba('leque')).toBe(false);
+      armazenamento.registrarExibicao('leque');
+      expect(armazenamento.jaExibidoNaAba('leque')).toBe(true);
+    } finally {
+      bloqueio.mockRestore();
+    }
+  });
 
   it('mostra o que falta só depois de tentar enviar, com foco no primeiro campo', async () => {
     const { tela } = await abrirApp('ana', '/');

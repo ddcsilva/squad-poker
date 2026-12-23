@@ -2,59 +2,52 @@ import { TestBed } from '@angular/core/testing';
 import { CartaPoker } from './carta-poker';
 
 describe('CartaPoker', () => {
-  it('exibe índices de canto via data-valor sem duplicar o texto acessível', () => {
+  function exibir(valor: string, compacta = false) {
     const fixture = TestBed.createComponent(CartaPoker);
-    fixture.componentRef.setInput('valor', '5');
+    fixture.componentRef.setInput('valor', valor);
+    fixture.componentRef.setInput('compacta', compacta);
     fixture.detectChanges();
-
     const host: HTMLElement = fixture.nativeElement;
-    const moldura = host.querySelector('span[aria-hidden="true"]');
+    return { fixture, host, face: host.querySelector('svg')! };
+  }
 
-    expect(host.textContent?.trim()).toBe('5');
-    expect(moldura?.getAttribute('data-valor')).toBe('5');
+  it.each(['1', '2', '3', '5', '8', '13', '21', '?', '☕'])('desenha %s com um único valor acessível', valor => {
+    const { face } = exibir(valor);
+    expect(face.getAttribute('viewBox')).toBe('0 0 100 140');
+    expect(face.getAttribute('role')).toBe('img');
+    expect(face.getAttribute('aria-label')).toBe(valor === '☕' ? 'Café' : valor);
+    expect(face.querySelectorAll('rect')).toHaveLength(4);
+    if (valor === '☕') {
+      expect(face.querySelector('path')?.getAttribute('stroke')).toBe('currentColor');
+      expect(face.textContent?.trim()).toBe('');
+    } else {
+      expect(face.textContent?.trim()).toBe(valor);
+    }
   });
 
-  it('omite índices de canto no modo compacto', () => {
-    const fixture = TestBed.createComponent(CartaPoker);
-    fixture.componentRef.setInput('valor', '13');
-    fixture.componentRef.setInput('compacta', true);
-    fixture.detectChanges();
-
-    const moldura = fixture.nativeElement.querySelector('span[aria-hidden="true"]');
-    expect(moldura?.getAttribute('data-valor')).toBeNull();
+  it('mantém a pontuação legível em miniaturas, inclusive quando personalizada', () => {
+    const tamanho = (valor: string) => {
+      const { face } = exibir(valor, true);
+      expect(face.querySelector('rect')).toBeNull();
+      expect(face.textContent?.trim()).toBe(valor);
+      return Number(face.querySelector('text')?.getAttribute('font-size'));
+    };
+    expect(tamanho('13')).toBeGreaterThan(tamanho('12,5'));
+    expect(tamanho('12,5')).toBeGreaterThan(tamanho('99,99'));
   });
 
-  it('não duplica o texto acessível "Café" na carta especial ☕', () => {
-    const fixture = TestBed.createComponent(CartaPoker);
-    fixture.componentRef.setInput('valor', '☕');
-    fixture.detectChanges();
-
-    const host: HTMLElement = fixture.nativeElement;
-    expect(host.textContent?.trim()).toBe('Café');
-    expect(host.querySelectorAll('app-icone')).toHaveLength(3);
-  });
-
-  it('reduz o tamanho do texto para valores com 3 ou mais caracteres', () => {
-    const fixture = TestBed.createComponent(CartaPoker);
-    fixture.componentRef.setInput('valor', '12,5');
-    fixture.detectChanges();
-
-    const valor: HTMLElement = fixture.nativeElement.querySelector('app-valor-carta');
-    expect(valor.className).toContain('text-[30cqi]');
-  });
-
-  it('aplica estilos de seleção e destaque', () => {
-    const fixture = TestBed.createComponent(CartaPoker);
-    fixture.componentRef.setInput('valor', '8');
+  it('distingue a escolha pessoal do destaque de quem teve mais votos', () => {
+    const { fixture, host, face } = exibir('8');
+    expect(face.querySelector('path')).toBeNull();
     fixture.componentRef.setInput('selecionada', true);
     fixture.detectChanges();
-
-    expect(fixture.nativeElement.className).toContain('from-marca');
+    expect(face.querySelector('path')).not.toBeNull();
+    expect(host.classList.contains('text-white')).toBe(true);
 
     fixture.componentRef.setInput('selecionada', false);
     fixture.componentRef.setInput('destaque', true);
     fixture.detectChanges();
-
-    expect(fixture.nativeElement.className).toContain('border-marca-texto');
+    expect(face.querySelector('path')).toBeNull();
+    expect(host.classList.contains('text-marca-texto')).toBe(true);
   });
 });

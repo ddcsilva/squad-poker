@@ -1,18 +1,19 @@
 <section aria-labelledby="titulo-participantes">
-  <h2 id="titulo-participantes" class="text-lg font-medium">
+  <h2 id="titulo-participantes" class="text-base font-semibold" [class.sr-only]="noPainel()">
     Participantes
-    <span class="font-normal text-texto-suave">{{ participantes().length }}</span>
+    <span class="ms-1 text-sm font-normal text-texto-suave">{{ participantes().length }}</span>
   </h2>
 
-  <ul class="mt-2 space-y-0.5">
+  <ul class="mt-2 text-sm">
     @for (participante of participantes(); track participante.id) {
-      <li class="group -mx-2 flex min-h-14 items-center gap-3 rounded-lg px-2 transition-colors hover:bg-nevoa/40">
+      <li
+        class="group -mx-2 flex min-h-16 items-center gap-2.5 rounded-lg px-2 py-1 transition-colors hover:bg-nevoa/40">
         <app-avatar [nome]="participante.nome" [cor]="participante.cor" />
         <div class="min-w-0 flex-1">
-          <p class="flex items-center gap-1.5">
-            <span class="truncate font-medium">{{ participante.nome }}</span>
+          <p class="flex flex-wrap items-center gap-x-1.5">
+            <span class="min-w-0 font-medium">{{ participante.nome }}</span>
             @if (participante.id === meuId()) {
-              <span class="text-texto-suave">(você)</span>
+              <span class="shrink-0 text-texto-suave">(você)</span>
             }
             @if (participante.dono) {
               <app-icone nome="coroa" class="text-coroa" title="Moderador" />
@@ -20,23 +21,36 @@
             }
           </p>
           @if (participante.tipo === 'espectador') {
-            <p class="flex items-center gap-1 text-sm text-texto-suave">
+            <p class="flex items-center gap-1 text-xs text-texto-suave">
               <app-icone nome="olho" />
               Espectador
             </p>
-          } @else if (mostrarVotos() && participante.votou) {
-            <p class="text-sm text-sucesso">
-              <app-icone nome="certo" />
-              Votou
+          } @else if (status() !== 'encerrada' && !participante.voto) {
+            <p
+              class="flex items-center gap-1 text-xs"
+              [class]="participante.votou ? 'text-sucesso' : 'text-texto-suave'">
+              <app-icone
+                nome="certo"
+                [class]="
+                  participante.votou ? 'transition-[opacity,scale] duration-150' : 'absolute scale-75 opacity-0'
+                " />
+              {{ participante.votou ? 'Votou' : 'Não votou' }}
             </p>
-          } @else if (mostrarVotos()) {
-            <p class="text-sm text-texto-suave">Não votou</p>
           }
         </div>
+        @if (status() === 'revelada' && participante.voto; as valor) {
+          <app-carta-poker
+            class="carta-vira w-8 shrink-0"
+            [style.--atraso]="atrasos().get(participante.id)"
+            [class.me-11]="podeRemover() && participante.dono"
+            [valor]="valor"
+            [compacta]="true"
+            [destaque]="true" />
+        }
         @if (podeRemover() && !participante.dono) {
           <button
             type="button"
-            class="grid size-11 place-items-center rounded-lg text-texto-suave transition-[opacity,background-color,color] hover:bg-perigo/10 hover:text-perigo-texto focus-visible:opacity-100 md:opacity-50 md:group-hover:opacity-100"
+            class="-me-2 grid size-11 shrink-0 place-items-center rounded-lg text-texto-suave transition-[opacity,background-color,color] hover:bg-perigo/10 hover:text-perigo-texto focus-visible:opacity-100 md:opacity-75 md:group-hover:opacity-100"
             [title]="'Remover ' + participante.nome"
             [attr.aria-label]="'Remover ' + participante.nome"
             (click)="remover.emit(participante)">

@@ -12,7 +12,10 @@ import { Tema } from './tema';
       [attr.aria-label]="rotulo()"
       [title]="rotulo()"
       (click)="tema.alternar()">
-      <app-icone [nome]="tema.atual() === 'claro' ? 'lua' : 'sol'" />
+      <app-icone
+        class="transition-transform duration-200 ease-out"
+        [class.rotate-90]="tema.atual() === 'escuro'"
+        [nome]="tema.atual() === 'claro' ? 'lua' : 'sol'" />
     </button>
   `,
 })

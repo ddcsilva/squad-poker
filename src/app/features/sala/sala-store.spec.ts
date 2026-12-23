@@ -74,6 +74,160 @@ describe('SalaStore', () => {
     expect(reaberta.meuVoto()).toBe('13');
   });
 
+  it('sincroniza a troca e a retirada do voto só entre abas da mesma pessoa', async () => {
+    const canais = new Set<Canal>();
+    class Canal {
+      onmessage?: () => void;
+      constructor(readonly name: string) {
+        canais.add(this);
+      }
+      postMessage() {
+        for (const outro of canais) {
+          if (outro !== this && outro.name === this.name) outro.onmessage?.();
+        }
+      }
+      close() {
+        canais.delete(this);
+      }
+    }
+
+    vi.stubGlobal('BroadcastChannel', Canal);
+    try {
+      const [aba1, aba2, colega] = await Promise.all([abrirComo('ana'), abrirComo('ana'), abrirComo('bruno')]);
+      await colega.votar('3');
+      await aba1.votar('5');
+      await estavel();
+      expect(aba2.meuVoto()).toBe('5');
+
+      const ler = vi.spyOn(repositorio, 'lerMeuVoto');
+      await aba2.votar('8');
+      await estavel();
+      expect(aba1.meuVoto()).toBe('8');
+      expect(colega.meuVoto()).toBe('3');
+      expect(ler.mock.calls).toEqual([[CODIGO, 1, 'ana']]);
+
+      await aba1.votar('8');
+      await estavel();
+      expect(aba2.meuVoto()).toBeUndefined();
+      await aba1.revelar();
+      await estavel();
+      expect(canais.size).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('permite tentar de novo se a leitura da carta falha ao reabrir a sala', async () => {
+    await bruno.votar('8');
+    await estavel();
+    vi.spyOn(repositorio, 'lerMeuVoto').mockRejectedValueOnce(new OperacaoInvalidaError('Sem conexão.'));
+    const reaberta = await abrirComo('bruno');
+
+    expect(reaberta.situacao()).toBe('erro');
+    expect(reaberta.erro()).toMatchObject({ mensagem: 'Sem conexão.', definitivo: false });
+    reaberta.tentarDeNovo();
+    await estavel();
+    expect(reaberta.situacao()).toBe('dentro');
+    expect(reaberta.meuVoto()).toBe('8');
+  });
+
+  it('não leva a carta para outra sala no mesmo ciclo ao trocar de convite', async () => {
+    await ana.votar('5');
+    await estavel();
+    const outra = 'ABCD2345';
+    await repositorio.criar(outra, 'Recuperar senha', { id: 'ana', nome: 'Ana', tipo: 'participante' });
+    await repositorio.votar(outra, 1, 'ana', '13');
+
+    ana.abrir(signal(outra));
+    await estavel();
+
+    expect(ana.meuVoto()).toBe('13');
+    await ana.votar('5');
+    expect(ana.meuVoto()).toBe('5');
+  });
+
+  it('não reaproveita a escolha se o participante sai e volta à mesma votação', async () => {
+    await bruno.votar('8');
+    await estavel();
+    await ana.removerParticipante('bruno');
+    await estavel();
+    await repositorio.entrar(CODIGO, { id: 'bruno', nome: 'Bruno', tipo: 'participante' });
+    await estavel();
+
+    expect(bruno.meuVoto()).toBeUndefined();
+    await bruno.votar('8');
+    await estavel();
+    expect(ana.faltamVotar().map(({ nome }) => nome)).toEqual(['Ana']);
+  });
+
+  it('revela apenas depois de gravar a última carta de uma troca rápida', async () => {
+    const votar = repositorio.votar.bind(repositorio);
+    const chamadas: string[] = [];
+    vi.spyOn(repositorio, 'votar').mockImplementation(async (codigo, ciclo, id, valor) => {
+      await new Promise(resolve => setTimeout(resolve, 10));
+      chamadas.push(`votar ${valor}`);
+      return votar(codigo, ciclo, id, valor);
+    });
+    const revelar = repositorio.revelar.bind(repositorio);
+    vi.spyOn(repositorio, 'revelar').mockImplementation(codigo => {
+      chamadas.push('revelar');
+      return revelar(codigo);
+    });
+
+    await Promise.all([ana.votar('5'), ana.votar('8'), ana.revelar()]);
+    await estavel();
+
+    expect(chamadas).toEqual(['votar 5', 'votar 8', 'revelar']);
+    expect(bruno.votosDaRodada()).toMatchObject([{ valor: '8' }]);
+  });
+
+  it('mantém a votação aberta se a troca de carta falha enquanto o moderador revela', async () => {
+    vi.spyOn(console, 'error').mockReturnValue();
+    await ana.votar('5');
+    await estavel();
+    repositorio.proximaFalha = new OperacaoInvalidaError('Falha no envio.');
+
+    const [, revelou] = await Promise.all([ana.votar('8'), ana.revelar()]);
+    await estavel();
+
+    expect(revelou).toBe(false);
+    expect(ana.sala()?.status).toBe('votando');
+    expect(ana.meuVoto()).toBe('5');
+  });
+
+  it('libera os controles sem revelar se não receber confirmação do voto', async () => {
+    vi.spyOn(console, 'error').mockReturnValue();
+    let confirmar!: () => void;
+    const pendente = new Promise<void>(resolver => (confirmar = resolver));
+    vi.spyOn(repositorio, 'votar').mockReturnValueOnce(pendente);
+    vi.useFakeTimers();
+    try {
+      const voto = ana.votar('5');
+      const revelar = ana.revelar();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(await revelar).toBe(false);
+      expect(ana.ocupado()).toBe(false);
+      expect(ana.sala()?.status).toBe('votando');
+      confirmar();
+      await voto;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('não envia votos depois da revelação nem relê o próprio voto ao abrir o resultado', async () => {
+    await votarERevelar();
+    const gravar = vi.spyOn(repositorio, 'votar');
+    const ler = vi.spyOn(repositorio, 'lerMeuVoto');
+    const reaberta = await abrirComo('bruno');
+    await reaberta.votar('8');
+    await estavel();
+
+    expect(gravar).not.toHaveBeenCalled();
+    expect(ler).not.toHaveBeenCalled();
+    expect(reaberta.meuVoto()).toBe('5');
+  });
+
   it('volta a mostrar o voto gravado quando a troca de carta falha', async () => {
     vi.spyOn(console, 'error').mockReturnValue();
     await bruno.votar('8');
@@ -126,6 +280,29 @@ describe('SalaStore', () => {
     expect(bruno.pontuacao()).toBe('');
   });
 
+  it('não aplica uma ação em fila a outra sala quando o convite muda', async () => {
+    vi.spyOn(console, 'error').mockReturnValue();
+    await votarERevelar();
+    const outra = 'ABCD2345';
+    await repositorio.criar(outra, 'Recuperar senha', { id: 'ana', nome: 'Ana', tipo: 'participante' });
+    let liberar!: () => void;
+    const gravacao = new Promise<void>(resolver => (liberar = resolver));
+    vi.spyOn(repositorio, 'definirPontuacao').mockReturnValueOnce(gravacao);
+    const encerrar = vi.spyOn(repositorio, 'encerrar');
+
+    const primeira = ana.definirPontuacao('8');
+    await Promise.resolve();
+    const segunda = ana.encerrar();
+    ana.abrir(signal(outra));
+    await estavel();
+    liberar();
+    await primeira;
+
+    expect(await segunda).toBe(false);
+    expect(encerrar).not.toHaveBeenCalled();
+    expect(ana.sala()?.status).toBe('votando');
+  });
+
   it('votar de novo descarta os votos sem gerar histórico', async () => {
     await votarERevelar();
     await ana.votarDeNovo();
@@ -145,6 +322,29 @@ describe('SalaStore', () => {
     expect(bruno.situacao()).toBe('removido');
   });
 
+  it('não baixa histórico e votos de uma sala aberta antes de o convidado entrar', async () => {
+    await votarERevelar();
+    const votos = vi.spyOn(repositorio, 'observarVotos');
+    const rodadas = vi.spyOn(repositorio, 'observarRodadas');
+    const visitante = await abrirComo('carla');
+    expect(visitante.situacao()).toBe('fora');
+    expect(votos).not.toHaveBeenCalled();
+    expect(rodadas).not.toHaveBeenCalled();
+
+    await repositorio.entrar(CODIGO, { id: 'carla', nome: 'Carla', tipo: 'espectador' });
+    await estavel();
+    expect(visitante.votosDaRodada()).toHaveLength(2);
+    expect(visitante.rodadasCarregadas()).toBe(true);
+  });
+
+  it('permite consultar o histórico da sala encerrada por convite mesmo sem ter entrado', async () => {
+    await votarERevelar();
+    await ana.encerrar();
+    const visitante = await abrirComo('carla');
+    expect(visitante.situacao()).toBe('dentro');
+    expect(visitante.rodadas()).toMatchObject([{ numero: 1, pontuacaoFinal: '5' }]);
+  });
+
   it('não trata a própria saída como remoção', async () => {
     const saindo = bruno.sair();
     expect(await saindo).toBe(true);
@@ -152,6 +352,16 @@ describe('SalaStore', () => {
 
     expect(bruno.situacao()).toBe('dentro');
     expect(ana.participantes().map(({ nome }) => nome)).toEqual(['Ana']);
+  });
+
+  it('não confunde a saída de uma sala com a entrada por outro convite', async () => {
+    await bruno.sair();
+    const outra = 'ABCD2345';
+    await repositorio.criar(outra, 'Recuperar senha', { id: 'ana', nome: 'Ana', tipo: 'participante' });
+    bruno.abrir(signal(outra));
+    await estavel();
+
+    expect(bruno.situacao()).toBe('fora');
   });
 
   it('encerra a sala quando o criador sai, guardando a rodada revelada', async () => {

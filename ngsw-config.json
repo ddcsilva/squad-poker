@@ -11,6 +11,7 @@
           "/manifest.webmanifest",
           "/favicon.ico",
           "/favicon.svg",
+          "/marca.svg",
           "/*.css",
           "/*.js",
           "/media/rubik-latin-wght-normal-*.woff2"

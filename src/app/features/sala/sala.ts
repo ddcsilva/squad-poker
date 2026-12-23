@@ -11,6 +11,7 @@ import { SalaStore } from './sala-store';
 /** Moldura da sala: cabeçalho, abas e a página aberta. */
 @Component({
   selector: 'app-sala',
+  host: { class: 'flex flex-1 flex-col' },
   imports: [Botao, CabecalhoSala, Icone, RouterLink, RouterLinkActive, RouterOutlet],
   providers: [SalaStore],
   templateUrl: './sala.html',

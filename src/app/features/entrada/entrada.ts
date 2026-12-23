@@ -1,4 +1,4 @@
-import { Component, computed, inject, injectAsync, input, linkedSignal, onIdle } from '@angular/core';
+import { Component, computed, inject, injectAsync, input, linkedSignal, onIdle, signal } from '@angular/core';
 import { form, FormField, FormRoot, hidden, TreeValidationResult } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
 import { Armazenamento } from '@core/armazenamento/armazenamento';
@@ -13,6 +13,7 @@ import { focarPrimeiroErro, validarTexto } from '@shared/formulario/formulario';
 import { Avisos } from '@shared/ui/avisos/avisos';
 import { Botao } from '@shared/ui/botao/botao';
 import { CampoTexto } from '@shared/ui/campo-texto/campo-texto';
+import { CartaPoker } from '@shared/ui/carta-poker/carta-poker';
 import { Icone } from '@shared/ui/icone/icone';
 
 interface DadosEntrada {
@@ -25,8 +26,10 @@ interface DadosEntrada {
 /** Tela inicial: cria uma sala ou entra em uma existente. */
 @Component({
   selector: 'app-entrada',
-  imports: [Botao, BotaoTema, CampoTexto, FormField, FormRoot, Icone, RouterLink],
+  host: { class: 'relative flex flex-1 flex-col px-4 sm:px-7' },
+  imports: [Botao, BotaoTema, CampoTexto, CartaPoker, FormField, FormRoot, Icone, RouterLink],
   templateUrl: './entrada.html',
+  styleUrl: './entrada.css',
 })
 export class Entrada {
   protected readonly instalacao = inject(Instalacao);
@@ -38,6 +41,12 @@ export class Entrada {
   /** Código do convite, em /?sala=CODIGO. Presente, mesmo vazio, mostra a entrada em uma sala. */
   readonly sala = input<string>();
   protected readonly entrando = computed(() => this.sala() !== undefined);
+  protected readonly abrirLeque = signal(!this.armazenamento.jaExibidoNaAba('leque'));
+
+  /** A ilustração oculta no celular não consome a primeira abertura da aba. */
+  protected aoAbrirLeque(): void {
+    this.armazenamento.registrarExibicao('leque');
+  }
 
   private readonly dados = linkedSignal<string, DadosEntrada>({
     source: () => formatarCodigoSala(normalizarCodigoSala(this.sala() ?? '')),

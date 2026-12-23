@@ -1,11 +1,11 @@
-import { computed, inject, Resource, resource, Service, Signal, signal } from '@angular/core';
+import { computed, effect, inject, linkedSignal, Resource, resource, Service, Signal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { mensagemDoErro } from '@core/erros/erro-amigavel';
 import { Sessao } from '@core/sessao/sessao';
 import { codigoSalaValido } from '@domain/sala/codigo-sala';
 import { OperacaoInvalidaError, SalaNaoEncontradaError } from '@domain/sala/sala-errors';
 import { ResultadoDaRodada, SalaRepository } from '@domain/sala/sala-repository';
-import { Participante, VotoDaRodada } from '@domain/sala/sala.model';
+import { Participante, Sala, VotoDaRodada } from '@domain/sala/sala.model';
 import { apurar } from '@domain/sala/votacao';
 import { Avisos } from '@shared/ui/avisos/avisos';
 import { scan, throwError } from 'rxjs';
@@ -22,6 +22,12 @@ export interface ParticipanteNaSala extends Participante {
 export type Situacao = 'carregando' | 'erro' | 'fora' | 'removido' | 'dentro';
 
 type Acao = (codigo: string) => Promise<void>;
+type Votacao = Pick<Sala, 'codigo' | 'ciclo'>;
+
+interface Escolha {
+  carta: string | undefined;
+  envio: Promise<void>;
+}
 
 /** Estado de uma sala aberta. Cada página de sala tem o seu, que se desfaz ao sair dela. */
 @Service({ autoProvided: false })
@@ -31,11 +37,9 @@ export class SalaStore {
   private readonly avisos = inject(Avisos);
 
   private readonly origemDoCodigo = signal<Signal<string> | undefined>(undefined);
-  private readonly saindo = signal(false);
   private readonly pendentes = signal(0);
   private ultimaAcao: Promise<void> = Promise.resolve();
-  private ultimoVoto: Promise<void> = Promise.resolve();
-  private versaoVoto = 0;
+  private canal?: BroadcastChannel;
 
   private readonly uid = resource({ loader: () => this.sessao.identificar() });
 
@@ -47,6 +51,7 @@ export class SalaStore {
 
   readonly sala = computed(() => valorDe(this.salaRemota));
   private readonly codigoAberto = computed(() => this.sala()?.codigo);
+  private readonly saindo = linkedSignal({ source: this.codigoAberto, computation: () => false });
 
   /** Só muda quando a votação muda, para as outras alterações da sala não reabrirem os listeners. */
   private readonly votacao = computed(
@@ -62,38 +67,49 @@ export class SalaStore {
     stream: ({ params: codigo }) => {
       const uid = this.uid.value();
       return this.repositorio.observarParticipantes(codigo).pipe(
-        scan(({ jaEntrei }, lista) => ({ lista, jaEntrei: jaEntrei || lista.some(({ id }) => id === uid) }), {
-          lista: [] as Participante[],
-          jaEntrei: false,
-        })
+        scan(
+          ({ jaEntrei }, lista) => {
+            const indice = lista.findIndex(({ id }) => id === uid);
+            return { lista, indice, jaEntrei: jaEntrei || indice >= 0 };
+          },
+          { lista: [] as Participante[], indice: -1, jaEntrei: false }
+        )
       );
     },
   });
+
+  /** Quem abriu um convite ainda vai preencher o nome. Na sala encerrada, o convite dá acesso ao histórico. */
+  private readonly podeAcompanhar = computed(
+    () => this.sala()?.status === 'encerrada' || (valorDe(this.presenca)?.indice ?? -1) >= 0
+  );
+
+  private readonly votacaoAtiva = computed(() =>
+    this.sala()?.status === 'votando' && this.eu()?.tipo === 'participante' ? this.votacao() : undefined
+  );
 
   /**
    * Carta escolhida nesta aba, mostrada antes da resposta do servidor. O próprio voto não é acompanhado
    * no Firestore de propósito: ao ouvir um documento que ainda não existe, o cache guarda a ausência e,
    * com várias pessoas votando ao mesmo tempo, podia descartar o voto recém-gravado como antigo.
    */
-  private readonly escolha = signal<{ ciclo: number; carta: string | undefined } | undefined>(undefined);
-  private readonly jaVotei = computed(() => !!this.eu()?.votou);
+  private readonly escolha = linkedSignal<Votacao | undefined, Escolha | undefined>({
+    source: this.votacaoAtiva,
+    computation: () => undefined,
+  });
 
   /** Depois de recarregar a página, a escolha está só no servidor. */
   private readonly votoGravado = resource({
-    params: () => {
-      const votacao = this.votacao();
-      return this.jaVotei() && this.escolha()?.ciclo !== votacao?.ciclo ? votacao : undefined;
-    },
+    params: () => (!this.escolha() && this.eu()?.votou ? this.votacaoAtiva() : undefined),
     loader: ({ params: { codigo, ciclo } }) => this.repositorio.lerMeuVoto(codigo, ciclo, this.uid.value()!),
   });
 
   private readonly votosRevelados = rxResource({
-    params: () => (this.sala()?.status === 'revelada' ? this.votacao() : undefined),
+    params: () => (this.podeAcompanhar() && this.sala()?.status === 'revelada' ? this.votacao() : undefined),
     stream: ({ params: { codigo, ciclo } }) => this.repositorio.observarVotos(codigo, ciclo),
   });
 
   private readonly rodadasRemotas = rxResource({
-    params: () => this.codigoAberto(),
+    params: () => (this.podeAcompanhar() ? this.codigoAberto() : undefined),
     stream: ({ params: codigo }) => this.repositorio.observarRodadas(codigo),
   });
 
@@ -111,12 +127,15 @@ export class SalaStore {
     });
   });
 
-  readonly eu = computed(() => this.participantes().find(({ id }) => id === valorDe(this.uid)));
+  readonly eu = computed(() => {
+    const indice = valorDe(this.presenca)?.indice ?? -1;
+    return indice < 0 ? undefined : this.participantes()[indice];
+  });
   readonly souDono = computed(() => !!this.sala() && this.sala()?.donoId === valorDe(this.uid));
   readonly meuVoto = computed(() => {
+    if (this.sala()?.status === 'revelada') return this.eu()?.voto;
     const escolha = this.escolha();
-    if (escolha && escolha.ciclo === this.votacao()?.ciclo) return escolha.carta;
-    return this.jaVotei() ? valorDe(this.votoGravado) : undefined;
+    return escolha ? escolha.carta : valorDe(this.votoGravado);
   });
 
   readonly votantes = computed(() => this.participantes().filter(({ tipo }) => tipo === 'participante'));
@@ -147,7 +166,9 @@ export class SalaStore {
   /** Verdadeiro enquanto uma ação do moderador ou a saída está sendo gravada. */
   readonly ocupado = computed(() => this.pendentes() > 0);
 
-  private readonly falha = computed(() => this.uid.error() ?? this.salaRemota.error() ?? this.presenca.error());
+  private readonly falha = computed(
+    () => this.uid.error() ?? this.salaRemota.error() ?? this.presenca.error() ?? this.votoGravado.error()
+  );
   readonly erro = computed(() => {
     const falha = this.falha();
     return falha && { mensagem: mensagemDoErro(falha), definitivo: falha instanceof SalaNaoEncontradaError };
@@ -158,7 +179,7 @@ export class SalaStore {
     const sala = this.sala();
     const presenca = valorDe(this.presenca);
     if (!sala || !presenca) return 'carregando';
-    if (this.eu() || this.saindo() || sala.status === 'encerrada') return 'dentro';
+    if (this.podeAcompanhar() || this.saindo()) return 'dentro';
     return presenca.jaEntrei ? 'removido' : 'fora';
   });
 
@@ -166,12 +187,37 @@ export class SalaStore {
     this.votosCarregados() ? { votos: this.votosDaRodada(), sugestao: this.apuracao().sugestao } : undefined
   );
 
+  constructor() {
+    if (!window.BroadcastChannel) return;
+    // Trocar a carta mantém cicloVotado. Só a outra aba da mesma pessoa precisa reler o voto.
+    effect(onCleanup => {
+      const votacao = this.votacaoAtiva();
+      if (!votacao) return;
+      const nome = `squad-poker:voto:${votacao.codigo}:${votacao.ciclo}:${this.uid.value()}`;
+      const canal = new BroadcastChannel(nome);
+      this.canal = canal;
+      canal.onmessage = async () => {
+        const escolha = this.escolha();
+        if (!escolha) {
+          this.votoGravado.reload();
+          return;
+        }
+        await escolha.envio;
+        if (this.escolha() === escolha) this.escolha.set(undefined);
+      };
+      onCleanup(() => {
+        canal.close();
+        this.canal = undefined;
+      });
+    });
+  }
+
   abrir(codigo: Signal<string>): void {
     this.origemDoCodigo.set(codigo);
   }
 
   tentarDeNovo(): void {
-    for (const recurso of [this.uid, this.salaRemota, this.presenca]) {
+    for (const recurso of [this.uid, this.salaRemota, this.presenca, this.votoGravado]) {
       if (recurso.error()) recurso.reload();
     }
   }
@@ -186,30 +232,38 @@ export class SalaStore {
 
   /** Escolher a mesma carta de novo retira o voto. */
   votar(carta: string): Promise<void> {
-    const votacao = this.votacao();
+    const votacao = this.votacaoAtiva();
     const eu = this.eu();
-    if (!votacao || eu?.tipo !== 'participante') return Promise.resolve();
+    if (!votacao || !eu || this.ocupado()) return Promise.resolve();
 
     const valor = this.meuVoto() === carta ? undefined : carta;
-    const versao = ++this.versaoVoto;
-    this.escolha.set({ ciclo: votacao.ciclo, carta: valor });
-    navigator.vibrate?.(valor ? 50 : 30);
-
     // Enfileira votos para que cliques rápidos não gravem fora de ordem nem revertam uma escolha mais nova.
-    const envio = this.ultimoVoto.then(async () => {
+    const anterior = this.escolha()?.envio ?? Promise.resolve();
+    const envio = anterior.then(async () => {
       try {
+        if (this.votacaoAtiva() !== votacao) return;
         await this.repositorio.votar(votacao.codigo, votacao.ciclo, eu.id, valor);
+        if (this.votacaoAtiva() === votacao) this.canal?.postMessage('atualizar');
       } catch (erro) {
-        if (versao === this.versaoVoto) this.escolha.set(undefined);
+        if (this.escolha()?.envio === envio) this.escolha.set(undefined);
         this.avisarErro(erro);
       }
     });
-    this.ultimoVoto = envio;
+    this.escolha.set({ carta: valor, envio });
+    navigator.vibrate?.(valor ? 50 : 30);
     return envio;
   }
 
   revelar(): Promise<boolean> {
-    return this.executar(codigo => this.repositorio.revelar(codigo));
+    const escolha = this.escolha();
+    return this.executar(async codigo => {
+      // A segunda carta pode estar na fila da aba e ainda não ter chegado ao Firestore.
+      if (escolha && navigator.onLine) {
+        await aguardarEnvio(escolha.envio);
+        if (this.escolha() !== escolha) throw new OperacaoInvalidaError('Confira seu voto antes de revelar.');
+      }
+      await this.repositorio.revelar(codigo);
+    });
   }
 
   votarDeNovo(): Promise<boolean> {
@@ -251,7 +305,7 @@ export class SalaStore {
 
     this.saindo.set(true);
     const saiu = await (this.souDono() ? this.encerrar() : this.removerParticipante(eu.id));
-    this.saindo.set(saiu);
+    if (!saiu) this.saindo.set(false);
     return saiu;
   }
 
@@ -270,10 +324,13 @@ export class SalaStore {
 
   /** Cada ação espera a anterior terminar, para nenhuma se perder nem valer fora de ordem. */
   private enfileirar(acao: Acao): Promise<void> {
+    const votacao = this.votacao();
     const vez = this.ultimaAcao.then(() => {
-      const codigo = this.codigoAberto();
-      if (!codigo) throw new SalaNaoEncontradaError();
-      return acao(codigo);
+      if (!votacao) throw new SalaNaoEncontradaError();
+      if (this.votacao() !== votacao) {
+        throw new OperacaoInvalidaError('A votação mudou. Confira a sala e tente de novo.');
+      }
+      return acao(votacao.codigo);
     });
     this.ultimaAcao = vez.catch(() => undefined);
     return vez;
@@ -293,6 +350,17 @@ export class SalaStore {
     console.error(erro);
     this.avisos.mostrar(mensagemDoErro(erro), { tipo: 'erro' });
   }
+}
+
+/** Uma conexão interrompida deixa a escrita pendente até a reconexão. A interface precisa liberar os controles. */
+function aguardarEnvio(envio: Promise<void>): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limite = new Promise<void>((_, rejeitar) => {
+    timer = setTimeout(() => {
+      rejeitar(new OperacaoInvalidaError('Seu voto ainda não foi enviado. Tente de novo.'));
+    }, 5000);
+  });
+  return Promise.race([envio, limite]).finally(() => clearTimeout(timer));
 }
 
 /** Ler `value()` de um recurso que falhou lança o erro; aqui ele vira undefined. */

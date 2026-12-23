@@ -3,8 +3,8 @@ import { Armazenamento } from '@core/armazenamento/armazenamento';
 
 type NomeTema = 'claro' | 'escuro';
 
-/** Cor da barra do navegador e do app instalado: a mesma do cabeçalho (--color-nevoa). */
-const COR_DA_BARRA = { claro: '#e8eaf6', escuro: '#282e55' };
+/** Cor da barra do navegador e do app instalado: a mesma do fundo da página (--color-fundo). */
+const COR_DA_BARRA = { claro: '#f2f5fa', escuro: '#151d30' };
 
 /** Acompanha o tema do sistema até a pessoa escolher outro. */
 @Service()

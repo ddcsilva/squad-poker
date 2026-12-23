@@ -1,25 +1,50 @@
-<div class="mx-auto flex min-h-dvh max-w-md flex-col justify-center sm:p-4">
-  <main
-    tabindex="-1"
-    class="flex-1 overflow-hidden border-borda bg-superficie sm:flex-none sm:rounded-2xl sm:border sm:shadow-sm">
-    <header class="relative bg-nevoa px-6 py-8 text-center">
-      <h1 class="text-3xl font-medium tracking-tight text-marca-texto" translate="no">
-        <app-icone nome="espada" />
-        Squad Poker
-      </h1>
-      <p class="mt-1 text-texto-suave">Planning poker simplificado</p>
-      <app-botao-tema class="absolute end-2 top-2" />
-    </header>
+<main tabindex="-1" class="entrada">
+  <header class="relative flex flex-col items-center justify-center gap-1.5 max-[30rem]:items-start md:static">
+    <h1 class="flex items-center gap-2 font-semibold tracking-tight" translate="no">
+      <img src="/marca.svg" alt="" class="size-[1.28em]" />
+      Squad Poker
+    </h1>
+    <p class="text-sm text-texto-suave sm:text-base">Planning poker simplificado</p>
+    <div class="amostra" [class.leque-abre]="abrirLeque()" aria-hidden="true">
+      <app-carta-poker valor="3" class="-rotate-15" />
+      <app-carta-poker
+        valor="5"
+        class="z-10 -translate-y-6"
+        [destaque]="true"
+        (animationstart)="aoAbrirLeque()"
+        (animationend)="abrirLeque.set(false)"
+        (animationcancel)="abrirLeque.set(false)" />
+      <app-carta-poker valor="8" class="rotate-15" />
+    </div>
+    <div class="absolute end-0 -top-1 flex md:end-4 md:top-0 md:[@media(min-height:40rem)]:top-4">
+      @if (instalacao.disponivel()) {
+        <button
+          type="button"
+          class="grid size-11 place-items-center rounded-lg text-marca-texto transition-[background-color,transform] hover:bg-marca/10 active:scale-95"
+          title="Instalar o app"
+          aria-label="Instalar o app"
+          (click)="instalacao.instalar()">
+          <app-icone nome="baixar" />
+        </button>
+      }
+      <app-botao-tema />
+    </div>
+  </header>
 
-    <nav class="grid grid-cols-2 border-b border-borda" aria-label="Criar ou entrar">
+  <div class="formulario rounded-2xl border border-borda bg-superficie shadow-sm">
+    <nav class="relative isolate grid grid-cols-2 rounded-xl bg-fundo p-1" aria-label="Criar ou entrar">
+      <span
+        aria-hidden="true"
+        class="pointer-events-none absolute inset-y-1 start-1 -z-10 w-[calc(50%-0.25rem)] rounded-lg bg-superficie shadow-xs transition-[translate,background-color] duration-200 ease-out"
+        [class.translate-x-full]="entrando()"></span>
       <a
-        class="border-b-2 border-transparent py-3 text-center font-medium text-texto-suave transition-colors hover:bg-nevoa/60 aria-[current]:border-marca-texto aria-[current]:text-marca-texto"
+        class="grid min-h-11 place-items-center rounded-lg text-center text-sm font-medium text-texto-suave hover:text-marca-texto aria-[current]:text-marca-texto"
         routerLink="/"
         [attr.aria-current]="entrando() ? null : 'page'">
         Criar sala
       </a>
       <a
-        class="border-b-2 border-transparent py-3 text-center font-medium text-texto-suave transition-colors hover:bg-nevoa/60 aria-[current]:border-marca-texto aria-[current]:text-marca-texto"
+        class="grid min-h-11 place-items-center rounded-lg text-center text-sm font-medium text-texto-suave hover:text-marca-texto aria-[current]:text-marca-texto"
         routerLink="/"
         [queryParams]="{ sala: sala() ?? '' }"
         [attr.aria-current]="entrando() ? 'page' : null">
@@ -27,29 +52,29 @@
       </a>
     </nav>
 
-    <form class="space-y-6 p-6" [formRoot]="formulario">
+    <form class="grid" [formRoot]="formulario">
       <app-campo-texto
         rotulo="Seu nome"
-        exemplo="Como devemos te chamar?"
+        exemplo="Como quer ser chamado?"
         preenchimento="name"
         [formField]="formulario.nome" />
 
       <fieldset>
         <legend class="mb-1.5 text-sm font-medium">Como você vai participar?</legend>
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-2 gap-2.5">
           <label
-            class="cursor-pointer rounded-lg border border-contorno p-3 text-center transition-colors hover:border-marca-texto/60 hover:bg-nevoa/40 has-checked:border-marca-texto has-checked:bg-nevoa has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-marca-texto">
+            class="opcao cursor-pointer rounded-xl border border-borda text-center transition-colors hover:border-marca-texto/60 hover:bg-nevoa/40 has-checked:border-marca-texto has-checked:bg-nevoa has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-marca-texto">
             <input class="sr-only" type="radio" value="participante" [formField]="formulario.tipo" />
-            <app-icone nome="cartas" class="text-2xl text-marca-texto" />
-            <span class="mt-1 block font-medium">Participante</span>
-            <span class="block text-sm text-texto-suave">Vota nas rodadas</span>
+            <app-icone nome="cartas" class="text-lg text-marca-texto" />
+            <span class="block text-sm font-medium">Participante</span>
+            <span class="block text-xs text-texto-suave">Vota nas rodadas</span>
           </label>
           <label
-            class="cursor-pointer rounded-lg border border-contorno p-3 text-center transition-colors hover:border-marca-texto/60 hover:bg-nevoa/40 has-checked:border-marca-texto has-checked:bg-nevoa has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-marca-texto">
+            class="opcao cursor-pointer rounded-xl border border-borda text-center transition-colors hover:border-marca-texto/60 hover:bg-nevoa/40 has-checked:border-marca-texto has-checked:bg-nevoa has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-marca-texto">
             <input class="sr-only" type="radio" value="espectador" [formField]="formulario.tipo" />
-            <app-icone nome="olho" class="text-2xl text-marca-texto" />
-            <span class="mt-1 block font-medium">Espectador</span>
-            <span class="block text-sm text-texto-suave">Só acompanha</span>
+            <app-icone nome="olho" class="text-lg text-marca-texto" />
+            <span class="block text-sm font-medium">Espectador</span>
+            <span class="block text-xs text-texto-suave">Só acompanha</span>
           </label>
         </div>
       </fieldset>
@@ -72,15 +97,7 @@
         {{ entrando() ? 'Entrar na sala' : 'Criar sala' }}
       </button>
     </form>
-  </main>
+  </div>
+</main>
 
-  <footer class="py-4 text-center text-sm text-texto-suave">
-    @if (instalacao.disponivel()) {
-      <button appBotao="discreto" type="button" class="mb-2" (click)="instalacao.instalar()">
-        <app-icone nome="baixar" />
-        Instalar o app
-      </button>
-    }
-    <p>Desenvolvido por Danilo Silva</p>
-  </footer>
-</div>
+<footer class="py-2 text-xs text-texto-suave">Desenvolvido por Danilo Silva</footer>

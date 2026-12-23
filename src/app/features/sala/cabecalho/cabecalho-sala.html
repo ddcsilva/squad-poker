@@ -1,37 +1,60 @@
-<header class="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-borda bg-nevoa px-4 py-2 sm:px-6 sm:py-3">
-  <p class="text-xl font-medium text-marca-texto" translate="no">
-    <app-icone nome="espada" />
-    Squad Poker
-  </p>
+<header class="border-b border-borda bg-superficie">
+  <div
+    class="mx-auto flex min-h-14 max-w-[96rem] items-center gap-1 px-3 md:min-h-16 md:gap-4 md:px-6 lg:px-10 [@media(max-height:30rem)]:min-h-12">
+    <p
+      class="flex items-center gap-1.5 text-base font-semibold tracking-tight whitespace-nowrap md:gap-2 md:text-xl"
+      translate="no">
+      <img src="/marca.svg" alt="" class="size-8 md:size-9" />
+      <span>
+        Squad Poker
+        @if (store.situacao() === 'dentro') {
+          <span class="block font-mono text-xs font-normal tracking-wider text-texto-suave md:hidden">
+            <span class="sr-only">Código da sala</span>
+            {{ codigo() }}
+          </span>
+        }
+      </span>
+    </p>
 
-  @if (store.situacao() === 'dentro') {
-    <div class="order-last flex w-full items-center gap-1.5 sm:order-none sm:w-auto">
-      <p>
-        <span class="sr-only">Código da sala</span>
+    @if (store.situacao() === 'dentro') {
+      <div class="ms-auto flex items-center gap-2 md:ms-1">
         <span
-          translate="no"
-          class="inline-block rounded-md border border-borda bg-superficie/75 px-2.5 py-0.5 font-mono text-sm font-medium tracking-wider tabular-nums">
+          class="hidden rounded-md bg-fundo px-2.5 py-1 font-mono text-sm font-medium tracking-wider md:block"
+          translate="no">
+          <span class="sr-only">Código da sala</span>
           {{ codigo() }}
         </span>
-      </p>
-      <button appBotao="discreto" type="button" (click)="copiarConvite()">
-        <app-icone [nome]="copiado() ? 'certo' : 'link'" />
-        {{ copiado() ? 'Copiado' : encerrada() ? 'Copiar link' : 'Copiar convite' }}
-      </button>
-    </div>
-  }
+        <button
+          type="button"
+          class="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg text-sm font-medium text-marca-texto hover:bg-nevoa md:px-3"
+          [title]="encerrada() ? 'Copiar link' : 'Copiar convite'"
+          (click)="copiarConvite()">
+          <app-icone class="text-base" [nome]="copiado() ? 'certo' : 'link'" />
+          <span class="max-md:sr-only">{{
+            copiado() ? 'Copiado' : encerrada() ? 'Copiar link' : 'Copiar convite'
+          }}</span>
+        </button>
+      </div>
+    }
 
-  <div class="ms-auto flex items-center gap-1">
-    @if (store.eu(); as eu) {
-      <app-avatar class="max-md:hidden" [nome]="eu.nome" [cor]="eu.cor" />
-      <span class="max-w-40 truncate max-md:hidden">{{ eu.nome }}</span>
-    }
-    <app-botao-tema />
-    @if (store.situacao() === 'dentro') {
-      <button appBotao="discreto" type="button" [disabled]="store.ocupado()" (click)="sair()">
-        <app-icone nome="sair" class="max-sm:hidden" />
-        Sair
-      </button>
-    }
+    <div class="flex items-center gap-0.5 md:ms-auto md:gap-1" [class.ms-auto]="store.situacao() !== 'dentro'">
+      @if (store.eu(); as eu) {
+        <app-avatar class="max-lg:hidden" [nome]="eu.nome" [cor]="eu.cor" />
+        <span class="mx-1 me-3 max-w-32 truncate text-sm font-medium max-lg:hidden">{{ eu.nome }}</span>
+      }
+      <app-botao-tema />
+      @if (store.situacao() === 'dentro') {
+        <button
+          appBotao="discreto"
+          type="button"
+          class="min-w-11 text-sm max-md:px-0!"
+          title="Sair"
+          [disabled]="store.ocupado()"
+          (click)="sair()">
+          <app-icone class="text-base" nome="sair" />
+          <span class="max-md:sr-only">Sair</span>
+        </button>
+      }
+    </div>
   </div>
 </header>

@@ -2,9 +2,29 @@ import { Service } from '@angular/core';
 
 const PREFIXO = 'squad-poker:';
 
-/** localStorage tolerante a falhas: alguns navegadores bloqueiam o acesso, e o app funciona sem ele. */
+/** Alguns navegadores bloqueiam o armazenamento. O app continua funcionando sem ele. */
 @Service()
 export class Armazenamento {
+  private readonly exibidos = new Set<string>();
+
+  jaExibidoNaAba(chave: string): boolean {
+    if (this.exibidos.has(chave)) return true;
+    try {
+      return sessionStorage.getItem(PREFIXO + chave) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  registrarExibicao(chave: string): void {
+    this.exibidos.add(chave);
+    try {
+      sessionStorage.setItem(PREFIXO + chave, '1');
+    } catch {
+      // A marca em memória vale até a próxima recarga.
+    }
+  }
+
   ler(chave: string): string | undefined {
     try {
       return localStorage.getItem(PREFIXO + chave) ?? undefined;

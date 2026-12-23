@@ -4,13 +4,14 @@ import { expect, test } from './pessoas';
 test.use({ toleraErros: true });
 
 test('o voto dado sem internet chega quando a conexão volta', async ({ pessoa }) => {
-  const [ana, bruno] = await Promise.all([pessoa('Ana'), pessoa('Bruno')]);
+  const [ana, bruno] = await Promise.all([pessoa('Ana'), pessoa('Bruno', { viewport: { width: 390, height: 844 } })]);
   await bruno.entrar(await ana.criarSala());
 
   await bruno.page.context().setOffline(true);
   await expect(bruno.page.getByText('Sem conexão com a internet.')).toBeVisible();
   await bruno.votar('8');
   await expect(bruno.page.getByText('Será enviado quando a internet voltar.')).toBeVisible();
+  await expect(bruno.page.getByRole('button', { name: 'Pessoas (2)' })).toBeInViewport({ ratio: 1 });
   await expect(ana.page.getByText('0 de 2 votaram', { exact: true })).toBeVisible();
 
   await bruno.page.context().setOffline(false);

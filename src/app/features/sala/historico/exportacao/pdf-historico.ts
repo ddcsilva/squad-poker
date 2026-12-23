@@ -4,22 +4,17 @@ import { somarPontuacoes } from '@domain/sala/votacao';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { baixarArquivo, dataParaArquivo, formatarDataHora } from './baixar-arquivo';
-
-type Cor = [number, number, number];
-
-const MARCA: Cor = [63, 81, 181];
-const NEVOA: Cor = [232, 234, 246];
-const TEXTO: Cor = [29, 33, 66];
-const TEXTO_SUAVE: Cor = [90, 96, 133];
+import { carregarMarca, COR } from './identidade';
 
 const MARGEM = 20;
 const ALTURA_LINHA = 5.5;
 
 export async function baixarPdf(rodadas: readonly Rodada[], sala: Sala): Promise<void> {
-  baixarArquivo(gerarPdf(rodadas, sala).output('blob'), `squad-poker-historico-${dataParaArquivo(new Date())}.pdf`);
+  const pdf = gerarPdf(rodadas, sala, await carregarMarca());
+  baixarArquivo(pdf.output('blob'), `squad-poker-historico-${dataParaArquivo(new Date())}.pdf`);
 }
 
-export function gerarPdf(rodadas: readonly Rodada[], sala: Sala): jsPDF {
+export function gerarPdf(rodadas: readonly Rodada[], sala: Sala, marca?: HTMLCanvasElement): jsPDF {
   const pdf = new jsPDF();
   const largura = pdf.internal.pageSize.getWidth();
   const altura = pdf.internal.pageSize.getHeight();
@@ -28,9 +23,18 @@ export function gerarPdf(rodadas: readonly Rodada[], sala: Sala): jsPDF {
   const qtd = `${rodadas.length} ${rodadas.length === 1 ? 'rodada' : 'rodadas'}`;
   const resumoSessao = soma.consideradas > 0 ? `${qtd} • Total: ${soma.formatado} pts` : qtd;
 
-  pdf.setFillColor(...MARCA).rect(0, 0, largura, 32, 'F');
-  pdf.setTextColor(255).setFontSize(18).text('Squad Poker', MARGEM, 14);
-  pdf.setFontSize(10).text(`Histórico da sala ${formatarCodigoSala(sala.codigo)}`, MARGEM, 22);
+  pdf.setFillColor(COR.fundo).rect(0, 0, largura, 32, 'F');
+  if (marca) pdf.addImage(marca, 'PNG', MARGEM, 6.5, 10, 9.5, undefined, 'FAST');
+  pdf
+    .setTextColor(COR.texto)
+    .setFont('helvetica', 'bold')
+    .setFontSize(18)
+    .text('Squad Poker', MARGEM + (marca ? 12 : 0), 14);
+  pdf
+    .setTextColor(COR.textoSuave)
+    .setFont('helvetica', 'normal')
+    .setFontSize(10)
+    .text(`Histórico da sala ${formatarCodigoSala(sala.codigo)}`, MARGEM, 22);
   pdf.text(`Exportado em ${formatarDataHora(new Date())}`, largura - MARGEM, 22, { align: 'right' });
   pdf.setFontSize(9).text(resumoSessao, MARGEM, 27.5);
 
@@ -44,21 +48,18 @@ export function gerarPdf(rodadas: readonly Rodada[], sala: Sala): jsPDF {
       y = MARGEM;
     }
 
-    pdf.setFontSize(9).setTextColor(...TEXTO_SUAVE);
+    pdf.setFontSize(9).setTextColor(COR.textoSuave);
     pdf.text(`Rodada ${rodada.numero}`, MARGEM, y);
     pdf.text(formatarDataHora(rodada.encerradaEm), largura - MARGEM, y, { align: 'right' });
     y += 6;
 
-    pdf
-      .setFontSize(12)
-      .setTextColor(...TEXTO)
-      .text(descricao, MARGEM, y);
+    pdf.setFontSize(12).setTextColor(COR.texto).text(descricao, MARGEM, y);
     y += descricao.length * ALTURA_LINHA + 1;
 
-    pdf.setTextColor(...MARCA).text(`Pontuação final: ${paraPdf(rodada.pontuacaoFinal) || '-'}`, MARGEM, y);
+    pdf.setTextColor(COR.marca).text(`Pontuação final: ${paraPdf(rodada.pontuacaoFinal) || '-'}`, MARGEM, y);
 
     if (!rodada.votos.length) {
-      pdf.setFontSize(10).setTextColor(...TEXTO_SUAVE);
+      pdf.setFontSize(10).setTextColor(COR.textoSuave);
       pdf.text('Nenhum voto registrado nesta rodada.', MARGEM, y + 8);
       y += 20;
       continue;
@@ -73,8 +74,8 @@ export function gerarPdf(rodadas: readonly Rodada[], sala: Sala): jsPDF {
       }),
       theme: 'plain',
       margin: { left: MARGEM, right: MARGEM, bottom: MARGEM },
-      styles: { cellPadding: 3, fontSize: 10, textColor: TEXTO },
-      headStyles: { fillColor: NEVOA, textColor: MARCA },
+      styles: { cellPadding: 3, fontSize: 10, textColor: COR.texto },
+      headStyles: { fillColor: COR.nevoa, textColor: COR.marca },
       columnStyles: { 1: { cellWidth: 30, halign: 'center' } },
       didParseCell: ({ section, column, cell }) => {
         if (section === 'head' && column.index === 1) cell.styles.halign = 'center';
@@ -87,10 +88,7 @@ export function gerarPdf(rodadas: readonly Rodada[], sala: Sala): jsPDF {
 
   const paginas = pdf.getNumberOfPages();
   for (let pagina = 1; pagina <= paginas; pagina++) {
-    pdf
-      .setPage(pagina)
-      .setFontSize(8)
-      .setTextColor(...TEXTO_SUAVE);
+    pdf.setPage(pagina).setFontSize(8).setTextColor(COR.textoSuave);
     pdf.text(`Página ${pagina} de ${paginas}`, largura - MARGEM, altura - 10, { align: 'right' });
   }
   return pdf;

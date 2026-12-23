@@ -1,25 +1,17 @@
 import { formatarCodigoSala } from '@domain/sala/codigo-sala';
 import { Rodada, Sala } from '@domain/sala/sala.model';
 import { apurar, descreverApuracao } from '@domain/sala/votacao';
+import { TRACO_CAFE } from '@shared/ui/carta-poker/desenhos';
 import { baixarArquivo, dataParaArquivo, formatarDataHora } from './baixar-arquivo';
+import { carregarMarca, COR } from './identidade';
 
 const LARGURA = 640;
 const MARGEM = 32;
 const ESCALA = 2;
 const COLUNAS = 4;
 const FONTE = "'Rubik Variable', system-ui, sans-serif";
-
-const COR = {
-  marca: '#3f51b5',
-  marcaForte: '#32429b',
-  nevoa: '#e8eaf6',
-  moldura: '#e4e7f4',
-  especial: '#f8f9fd',
-  texto: '#1d2142',
-  textoSuave: '#5a6085',
-  borda: '#dfe2f0',
-  fundo: '#ffffff',
-};
+const ALTURA_CARTA = 140;
+const ESCALA_VOTO = 0.8;
 
 export function tamanhoFontePontuacao(texto: string): number {
   if (texto.length > 3) return 30;
@@ -29,15 +21,15 @@ export function tamanhoFontePontuacao(texto: string): number {
 
 export async function baixarImagem(rodada: Rodada, sala: Sala): Promise<void> {
   // O canvas não espera a fonte: sem isto, um texto ainda não usado na tela sairia em outra.
-  await document.fonts.load(`16px ${FONTE}`);
-  const canvas = desenharRodada(rodada, sala.codigo);
+  const [marca] = await Promise.all([carregarMarca(), document.fonts.load(`16px ${FONTE}`)]);
+  const canvas = desenharRodada(rodada, sala.codigo, marca);
   const imagem = await new Promise<Blob | null>(resolver => canvas.toBlob(resolver, 'image/png'));
   if (!imagem) throw new Error('O navegador não conseguiu gerar a imagem.');
   baixarArquivo(imagem, `squad-poker-rodada-${rodada.numero}-${dataParaArquivo(rodada.encerradaEm)}.png`);
 }
 
 /** Desenha o resultado de uma rodada em um canvas pronto para virar PNG. */
-function desenharRodada(rodada: Rodada, codigoSala: string): HTMLCanvasElement {
+function desenharRodada(rodada: Rodada, codigoSala: string, marca?: HTMLCanvasElement): HTMLCanvasElement {
   const { votos } = rodada;
   const apuracao = apurar(votos.map(({ valor }) => valor));
   const canvas = document.createElement('canvas');
@@ -49,12 +41,12 @@ function desenharRodada(rodada: Rodada, codigoSala: string): HTMLCanvasElement {
   ctx.font = `400 14px ${FONTE}`;
   const resumo = quebrarLinhas(ctx, descreverApuracao(apuracao), LARGURA - MARGEM * 2);
 
-  const alturaCartao = 124;
+  const alturaCartao = ALTURA_CARTA * ESCALA_VOTO + 32;
   const espaco = 14;
   const linhas = votos.length ? Math.ceil(votos.length / COLUNAS) : 0;
   const topoDescricao = 128;
   const topoPontuacao = topoDescricao + descricao.length * 30 + 24;
-  const topoResumo = topoPontuacao + 148;
+  const topoResumo = topoPontuacao + ALTURA_CARTA + 50;
   const topoVotos = topoResumo + resumo.length * 22 + 24;
   const altura = topoVotos + (linhas ? linhas * (alturaCartao + espaco) : 24) + 52;
 
@@ -63,12 +55,13 @@ function desenharRodada(rodada: Rodada, codigoSala: string): HTMLCanvasElement {
   ctx.scale(ESCALA, ESCALA);
   ctx.textBaseline = 'middle';
 
-  ctx.fillStyle = COR.fundo;
+  ctx.fillStyle = COR.papel;
   ctx.fillRect(0, 0, LARGURA, altura);
 
-  ctx.fillStyle = COR.nevoa;
+  ctx.fillStyle = COR.fundo;
   ctx.fillRect(0, 0, LARGURA, 80);
-  escrever(ctx, '♠ Squad Poker', MARGEM, 34, { cor: COR.marca, fonte: `700 24px ${FONTE}` });
+  if (marca) ctx.drawImage(marca, MARGEM, 13, 38, 36);
+  escrever(ctx, 'Squad Poker', MARGEM + (marca ? 45 : 0), 32, { cor: COR.texto, fonte: `700 24px ${FONTE}` });
   escrever(ctx, `Sala ${formatarCodigoSala(codigoSala)}`, MARGEM, 60, {
     cor: COR.textoSuave,
     fonte: `400 13px ${FONTE}`,
@@ -92,32 +85,10 @@ function desenharRodada(rodada: Rodada, codigoSala: string): HTMLCanvasElement {
     })
   );
 
-  const gradiente = ctx.createLinearGradient(0, topoPontuacao, 0, topoPontuacao + 132);
-  gradiente.addColorStop(0, COR.marca);
-  gradiente.addColorStop(1, COR.marcaForte);
-  ctx.fillStyle = gradiente;
-  ctx.beginPath();
-  ctx.roundRect(LARGURA / 2 - 58, topoPontuacao, 116, 132, 12);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.roundRect(LARGURA / 2 - 52, topoPontuacao + 6, 104, 120, 8);
-  ctx.stroke();
-
-  const pontuacaoTexto = rodada.pontuacaoFinal || '–';
-  if (pontuacaoTexto === '☕') {
-    desenharCafe(ctx, LARGURA / 2, topoPontuacao + 54, 34, '#ffffff');
-  } else {
-    escrever(ctx, pontuacaoTexto, LARGURA / 2, topoPontuacao + 54, {
-      cor: '#ffffff',
-      fonte: `700 ${tamanhoFontePontuacao(pontuacaoTexto)}px ${FONTE}`,
-      alinhamento: 'center',
-    });
-  }
-  escrever(ctx, 'Pontuação final', LARGURA / 2, topoPontuacao + 104, {
-    cor: '#ffffff',
-    fonte: `400 12px ${FONTE}`,
+  desenharCarta(ctx, rodada.pontuacaoFinal || '–', LARGURA / 2, topoPontuacao, 'final');
+  escrever(ctx, 'Pontuação final', LARGURA / 2, topoPontuacao + ALTURA_CARTA + 17, {
+    cor: COR.texto,
+    fonte: `500 14px ${FONTE}`,
     alinhamento: 'center',
   });
 
@@ -138,51 +109,32 @@ function desenharRodada(rodada: Rodada, codigoSala: string): HTMLCanvasElement {
     const x = MARGEM + recuo + (i % COLUNAS) * (larguraCartao + espaco);
     const y = topoVotos + linha * (alturaCartao + espaco);
     const destaque = apuracao.maisVotadas.includes(voto.valor);
-    const especial = voto.valor === '?' || voto.valor === '☕';
-
-    ctx.fillStyle = destaque ? '#eef0fb' : especial ? COR.especial : COR.fundo;
-    ctx.strokeStyle = destaque ? COR.marca : COR.borda;
-    ctx.lineWidth = 1.25;
-    ctx.beginPath();
-    ctx.roundRect(x, y, larguraCartao, alturaCartao, 10);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.save();
-    ctx.strokeStyle = destaque ? 'rgba(63, 81, 181, 0.25)' : COR.moldura;
-    ctx.lineWidth = 1;
-    if (especial && !destaque) ctx.setLineDash([4, 3]);
-    ctx.beginPath();
-    ctx.roundRect(x + 5, y + 5, larguraCartao - 10, alturaCartao - 10, 6);
-    ctx.stroke();
-    ctx.restore();
-
-    const corValor = destaque ? COR.marca : COR.texto;
-    if (voto.valor === '☕') {
-      desenharCafe(ctx, x + larguraCartao / 2, y + 48, 28, corValor);
-    } else {
-      escrever(ctx, voto.valor, x + larguraCartao / 2, y + 48, {
-        cor: corValor,
-        fonte: `700 32px ${FONTE}`,
-        alinhamento: 'center',
-      });
-    }
+    desenharCarta(ctx, voto.valor, x + larguraCartao / 2, y, destaque ? 'destaque' : 'voto');
 
     ctx.font = `400 13px ${FONTE}`;
-    const nome = encurtar(ctx, voto.nome, larguraCartao - 34);
+    const [nome, ...restante] = quebrarLinhas(ctx, voto.nome, larguraCartao - 22);
+    const segundaLinha = encurtar(ctx, restante.join(' '), larguraCartao - 8);
     const larguraNome = ctx.measureText(nome).width;
     const inicioLegenda = x + (larguraCartao - (larguraNome + 14)) / 2;
+    const yLegenda = y + ALTURA_CARTA * ESCALA_VOTO + 14;
 
     ctx.fillStyle = voto.cor;
     ctx.beginPath();
-    ctx.arc(inicioLegenda + 4, y + 96, 4.5, 0, Math.PI * 2);
+    ctx.arc(inicioLegenda + 4, yLegenda, 4.5, 0, Math.PI * 2);
     ctx.fill();
 
-    escrever(ctx, nome, inicioLegenda + 14, y + 96, {
+    escrever(ctx, nome, inicioLegenda + 14, yLegenda, {
       cor: COR.texto,
       fonte: `400 13px ${FONTE}`,
       alinhamento: 'left',
     });
+    if (segundaLinha) {
+      escrever(ctx, segundaLinha, x + larguraCartao / 2, yLegenda + 15, {
+        cor: COR.texto,
+        fonte: `400 13px ${FONTE}`,
+        alinhamento: 'center',
+      });
+    }
   });
 
   escrever(ctx, 'Desenvolvido por Danilo Silva', LARGURA / 2, altura - 28, {
@@ -194,17 +146,72 @@ function desenharRodada(rodada: Rodada, codigoSala: string): HTMLCanvasElement {
   return canvas;
 }
 
-/** Desenha o mesmo ícone de café da interface em vetor, evitando emojis nativos diferentes por sistema. */
-function desenharCafe(ctx: CanvasRenderingContext2D, cx: number, cy: number, tamanho: number, cor: string): void {
-  const escala = tamanho / 24;
+/** Mesma grade de 100 × 140 unidades usada na face SVG do baralho. */
+function desenharCarta(
+  ctx: CanvasRenderingContext2D,
+  valor: string,
+  centro: number,
+  topo: number,
+  tipo: 'final' | 'destaque' | 'voto'
+): void {
+  const final = tipo === 'final';
+  const destaque = tipo === 'destaque';
+  const cor = final ? COR.papel : destaque ? COR.marca : COR.texto;
   ctx.save();
-  ctx.translate(cx - tamanho / 2, cy - tamanho / 2);
-  ctx.scale(escala, escala);
-  ctx.strokeStyle = cor;
-  ctx.lineWidth = 2;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.stroke(new Path2D('M17 9h1a3 3 0 010 6h-1M4 9h13v6a4 4 0 01-4 4H8a4 4 0 01-4-4V9zM8 3v2M12.5 3v2'));
+  ctx.translate(centro, topo);
+  if (!final) ctx.scale(ESCALA_VOTO, ESCALA_VOTO);
+  ctx.beginPath();
+  ctx.roundRect(-50, 0, 100, ALTURA_CARTA, 12);
+  ctx.fillStyle = final ? COR.selecionada : destaque ? COR.nevoa : COR.papel;
+  ctx.fill();
+  if (!final) {
+    ctx.strokeStyle = destaque ? COR.marca : COR.borda;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  ctx.translate(0, ALTURA_CARTA / 2);
+  if (valor !== '–') {
+    ctx.fillStyle = final ? COR.papel : COR.marca;
+    desenharCanto(ctx, 0);
+    desenharCanto(ctx, Math.PI);
+  }
+  if (valor === '☕') {
+    ctx.translate(-22, -21);
+    ctx.scale(1.8, 1.8);
+    ctx.strokeStyle = cor;
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.stroke(new Path2D(TRACO_CAFE));
+  } else {
+    escrever(ctx, valor, 0, 0, {
+      cor,
+      fonte: `640 ${tamanhoFontePontuacao(valor)}px ${FONTE}`,
+      alinhamento: 'center',
+    });
+  }
+  ctx.restore();
+}
+
+function desenharCanto(ctx: CanvasRenderingContext2D, giro: number): void {
+  ctx.save();
+  ctx.rotate(giro);
+  ctx.translate(-41, -62);
+  ctx.scale(1.2, 1.2);
+  for (const [x, angulo, opacidade] of [
+    [4, -19, 0.36],
+    [8, 12, 0.8],
+  ]) {
+    ctx.save();
+    ctx.translate(x, 7);
+    ctx.rotate((angulo * Math.PI) / 180);
+    ctx.globalAlpha = opacidade;
+    ctx.beginPath();
+    ctx.roundRect(-3, -5, 6, 10, 1.6);
+    ctx.fill();
+    ctx.restore();
+  }
   ctx.restore();
 }
 

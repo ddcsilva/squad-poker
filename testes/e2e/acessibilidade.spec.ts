@@ -93,12 +93,12 @@ test('o tema escolhido vale na hora e nas próximas visitas', async ({ pessoa })
   const { page } = await pessoa('Ana', { colorScheme: 'light' });
   await page.goto('/');
   const fundo = page.locator('body');
-  await expect(fundo).toHaveCSS('background-color', 'rgb(245, 246, 251)');
+  await expect(fundo).toHaveCSS('background-color', 'rgb(242, 245, 250)');
 
   await page.getByRole('button', { name: 'Usar tema escuro' }).click();
-  await expect(fundo).toHaveCSS('background-color', 'rgb(17, 20, 42)');
+  await expect(fundo).toHaveCSS('background-color', 'rgb(21, 29, 48)');
   await page.reload();
-  await expect(fundo).toHaveCSS('background-color', 'rgb(17, 20, 42)');
+  await expect(fundo).toHaveCSS('background-color', 'rgb(21, 29, 48)');
   await expect(page.getByRole('button', { name: 'Usar tema claro' })).toBeVisible();
 });
 
@@ -140,3 +140,135 @@ function foraDaTela(page: Page): Promise<string[]> {
       .map(elemento => elemento.outerHTML.slice(0, 80));
   });
 }
+
+test('cabe a rodada inteira no celular e no computador', async ({ pessoa }) => {
+  const ana = await pessoa('Ana', { reducedMotion: 'reduce' });
+  const { page } = ana;
+  const tamanhos = [
+    [320, 640],
+    [390, 844],
+    [568, 320],
+    [844, 390],
+    [768, 1024],
+    [1366, 768],
+    [1920, 1080],
+  ];
+  async function conferirTamanhos(fase: string) {
+    for (const [width, height] of tamanhos) {
+      await test.step(`${fase} em ${width} × ${height}`, async () => {
+        await page.setViewportSize({ width, height });
+        await expect
+          .poll(() =>
+            page.evaluate(() => {
+              const raiz = document.documentElement;
+              return [raiz.scrollWidth - innerWidth, raiz.scrollHeight - innerHeight];
+            })
+          )
+          .toEqual([0, 0]);
+        if (fase === 'Votação') {
+          const cartas = page.getByRole('group', { name: 'Escolha seu voto' }).getByRole('button');
+          await expect(cartas).toHaveCount(9);
+          await expect
+            .poll(() =>
+              cartas.evaluateAll(botoes =>
+                botoes.every(botao => {
+                  const { width, height, x, y } = botao.getBoundingClientRect();
+                  return (
+                    width >= 44 &&
+                    height >= 44 &&
+                    document.elementFromPoint(x + width / 2, y + height / 2)?.closest('button') === botao
+                  );
+                })
+              )
+            )
+            .toBe(true);
+        }
+        if (fase !== 'Entrada') await expect(ana.controles).toBeInViewport({ ratio: 1 });
+      });
+    }
+  }
+  await page.goto('/');
+  await page.getByLabel('Seu nome').waitFor();
+  await conferirTamanhos('Entrada');
+  await ana.criarSala('Entrar com a conta do Google');
+  await ana.votar('5');
+  await conferirTamanhos('Votação');
+  await ana.clicar('Revelar votos');
+  await expect(ana.pontuacao).toHaveValue('5');
+  await conferirTamanhos('Resultado');
+});
+
+test('painel no celular mantém o voto em segredo e devolve o foco ao fechar', async ({ pessoa }) => {
+  const ana = await pessoa('Ana', { viewport: { width: 320, height: 640 }, reducedMotion: 'reduce' });
+  const { page } = ana;
+  const bruno = await pessoa('Bruno');
+  await bruno.entrar(await ana.criarSala());
+  await bruno.votar('13');
+  await expect(page.getByText('1 de 2 votaram', { exact: true })).toBeVisible();
+  const abrir = page.getByRole('button', { name: 'Pessoas (2)' });
+  await abrir.focus();
+  await page.keyboard.press('Enter');
+  await expect(ana.dialogo).toBeVisible();
+  await expect(ana.participantes.filter({ hasText: 'Bruno' })).toContainText('Votou');
+  await expect(ana.dialogo.getByRole('img', { name: '13' })).toHaveCount(0);
+  await conferir(page, 'painel de pessoas');
+  await page.keyboard.press('Escape');
+  await expect(abrir).toBeFocused();
+  await ana.votar('5');
+  await expect(page.getByText('Todos votaram', { exact: true })).toBeVisible();
+  await ana.clicar('Revelar votos');
+  await expect(ana.pontuacao).toBeVisible();
+  await abrir.click();
+  await expect(ana.participantes.filter({ hasText: 'Bruno' }).getByRole('img', { name: '13' })).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(ana.dialogo).toBeHidden();
+  await expect(ana.participantes).toHaveCount(2);
+});
+
+test('o painel no celular acompanha a revelação de outra pessoa sem perder o foco', async ({ pessoa }) => {
+  const ana = await pessoa('Ana');
+  const bruno = await pessoa('Bruno', { viewport: { width: 360, height: 640 } });
+  await bruno.entrar(await ana.criarSala());
+  await ana.votar('8');
+  await bruno.votar('5');
+  const abrir = bruno.page.getByRole('button', { name: 'Pessoas (2)' });
+  await abrir.click();
+  await expect(bruno.dialogo).toBeVisible();
+  await expect(ana.page.getByText('Todos votaram', { exact: true })).toBeVisible();
+  await ana.clicar('Revelar votos');
+  await expect(bruno.participantes.filter({ hasText: 'Ana' }).getByRole('img', { name: '8' })).toBeVisible();
+  await bruno.page.keyboard.press('Escape');
+  await expect(abrir).toBeFocused();
+});
+
+test('os créditos ficam no desktop e a instalação acompanha o botão de tema', async ({ pessoa }) => {
+  const { page } = await pessoa('Ana', { viewport: { width: 1366, height: 768 } });
+  await page.goto('/');
+  await page.getByLabel('Seu nome').waitFor();
+  const creditos = page.getByText('Desenvolvido por Danilo Silva');
+  const instalar = page.getByRole('button', { name: 'Instalar o app' });
+  const tema = page.getByRole('button', { name: /Usar tema/ });
+  await expect(creditos).toBeVisible();
+  await page.evaluate(() => {
+    const oferta = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+      prompt: async () => ({ outcome: 'dismissed' }),
+    });
+    window.dispatchEvent(oferta);
+  });
+  await expect(instalar).toHaveAttribute('title', 'Instalar o app');
+
+  for (const viewport of [
+    { width: 320, height: 568 },
+    { width: 844, height: 390 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await expect(creditos).toBeHidden();
+    await expect(instalar).toBeInViewport({ ratio: 1 });
+    await expect(tema).toBeInViewport({ ratio: 1 });
+    await instalar.click({ trial: true });
+    await tema.click({ trial: true });
+  }
+  await instalar.click();
+  await expect(instalar).toBeHidden();
+  await expect(tema).toBeVisible();
+});

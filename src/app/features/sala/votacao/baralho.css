@@ -1,0 +1,70 @@
+/* A área livre da rodada já desconta cabeçalho, texto, progresso e controles. */
+:host {
+  container-type: size;
+  display: grid;
+  place-items: center;
+  flex: 1;
+  min-height: 14rem;
+  margin-block: 0.75rem;
+}
+.baralho {
+  --colunas: 3;
+  --linhas: 3;
+  --espaco: clamp(0.5rem, 2.5cqw, 1.5rem);
+  --largura: calc((100cqw + var(--espaco)) / var(--colunas) - var(--espaco));
+  --altura: calc((100cqh + var(--espaco)) / var(--linhas) - var(--espaco));
+  --carta: min(var(--largura), var(--altura) * 5 / 7, 10.5rem);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--espaco);
+  width: min(100cqw, calc((var(--carta) + var(--espaco)) * var(--colunas) - var(--espaco) + 1px));
+}
+button {
+  /* Evita que o arredondamento subpixel envie a última carta para outra linha. */
+  width: calc(var(--carta) - 0.125px);
+}
+/* A área de toque fica parada, mesmo quando a face da carta sobe. */
+@media (hover: hover) {
+  button:enabled:hover app-carta-poker {
+    border-color: var(--color-marca-texto);
+    box-shadow: var(--shadow-md);
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  button:enabled:hover app-carta-poker {
+    translate: 0 -4px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  button:enabled:active app-carta-poker {
+    scale: 0.97;
+  }
+}
+button[aria-pressed='false'] app-carta-poker {
+  transition-property: translate, scale, box-shadow, border-color;
+}
+@container (width >= 32rem) {
+  .baralho {
+    --colunas: 5;
+    --linhas: 2;
+  }
+}
+@container (width >= 28rem) and (height < 13rem) {
+  .baralho {
+    --colunas: 9;
+    --linhas: 1;
+    --espaco: clamp(0.3rem, 1.2cqw, 1rem);
+  }
+}
+@media (min-width: 32rem) {
+  :host {
+    min-height: 10rem;
+  }
+}
+@media (min-width: 32rem) and (max-height: 30rem) {
+  :host {
+    min-height: 4rem;
+    margin-block: 0.375rem;
+  }
+}

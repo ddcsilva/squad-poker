@@ -128,3 +128,26 @@ function lerCredencial(page: Page): Promise<string> {
       })
   );
 }
+
+test('moderador espectador acompanha o time e revela a rodada pelo celular', async ({ pessoa }) => {
+  const ana = await pessoa('Ana', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const { page } = ana;
+  await page.goto('/');
+  await page.getByLabel('Seu nome').fill('Ana');
+  await page.getByText('Espectador', { exact: true }).tap();
+  await page.getByLabel('O que o time vai estimar?').fill('Login com Google');
+  await page.getByRole('button', { name: 'Criar sala' }).tap();
+  await expect(page.getByRole('heading', { name: 'Rodada 1' })).toBeVisible();
+  const codigo = page.url().split('/sala/')[1];
+  const [bruno, carla] = await Promise.all([pessoa('Bruno'), pessoa('Carla')]);
+  await Promise.all([bruno.entrar(codigo), carla.entrar(codigo)]);
+  await bruno.votar('Preciso de uma pausa');
+  await expect(page.getByText('1 de 2 votaram', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Pessoas (3)' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Escolha seu voto' })).toHaveCount(0);
+  await carla.votar('Não sei estimar');
+  await expect(page.getByText('Todos votaram', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Revelar votos' }).tap();
+  await expect(ana.pontuacao).toHaveValue('');
+  await expect(page.getByText('Empate entre ? e café. Vale conversar e votar de novo.', { exact: true })).toBeVisible();
+});

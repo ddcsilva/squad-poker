@@ -9,6 +9,7 @@ import { Confirmacao } from '@shared/ui/dialogo/confirmacao';
 
 @Component({
   selector: 'app-root',
+  host: { class: 'flex min-h-dvh flex-col' },
   imports: [Confirmacao, ListaAvisos, RouterOutlet, SemConexao],
   template: `
     <app-sem-conexao />
