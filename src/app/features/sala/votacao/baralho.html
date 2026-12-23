@@ -11,7 +11,6 @@
           <app-carta-poker
             [valor]="carta"
             [selecionado]="carta === valorSelecionado()"
-            [desabilitado]="votacaoEncerrada()"
             (selecionar)="aoSelecionarCarta($event)"
             class="animate-fade-in">
           </app-carta-poker>

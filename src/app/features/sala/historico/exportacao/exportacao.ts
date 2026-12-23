@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { HistoricoRodada } from '@domain/sala/sala.model';
+import { Rodada } from '@domain/sala/sala.model';
 import { desenharRodada } from './imagem-rodada';
 
 @Injectable({
@@ -14,14 +14,14 @@ export class Exportacao {
   /**
    * Baixa o resultado de uma rodada como imagem PNG
    */
-  async exportarRodadaParaPNG(rodada: HistoricoRodada, codigoSala: string): Promise<void> {
+  async exportarRodadaParaPNG(rodada: Rodada, codigoSala: string): Promise<void> {
     const canvas = desenharRodada(rodada, codigoSala);
     const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
     if (!blob) throw new Error('Não foi possível gerar a imagem');
 
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
-    link.download = `poker-rodada-${rodada.numero}-${this.formatarData(rodada.timestamp)}.png`;
+    link.download = `poker-rodada-${rodada.numero}-${this.formatarData(rodada.encerradaEm)}.png`;
     link.click();
     URL.revokeObjectURL(link.href);
   }
@@ -34,8 +34,8 @@ export class Exportacao {
    * @returns Promise que resolve quando a exportação for concluída
    */
   async exportarHistoricoParaPDF(
-    historicoRodadas: HistoricoRodada[],
-    nomeDono: string,
+    historicoRodadas: Rodada[],
+    donoId: string,
     nomeArquivo: string = 'squad-poker-historico'
   ): Promise<void> {
     if (historicoRodadas.length === 0) {
@@ -83,7 +83,7 @@ export class Exportacao {
       // ===== RODADAS =====
       for (let i = 0; i < historicoRodadas.length; i++) {
         const rodada = historicoRodadas[i];
-        const numParticipantes = Object.keys(rodada.votos || {}).length;
+        const numParticipantes = rodada.votos.length;
         const alturaEstimadaRodada = 50 + numParticipantes * 8;
 
         // Nova página se necessário
@@ -113,7 +113,7 @@ export class Exportacao {
         pdf.text(`Rodada ${rodada.numero}`, margin, yPos);
 
         // Data da rodada
-        const dataRodada = this.datePipe.transform(rodada.timestamp, 'dd/MM/yyyy') || '';
+        const dataRodada = this.datePipe.transform(rodada.encerradaEm, 'dd/MM/yyyy') || '';
         pdf.setFontSize(8);
         pdf.setTextColor(...coresTema.cinzaMedio);
         pdf.text(dataRodada, pageWidth - margin, yPos, { align: 'right' });
@@ -139,11 +139,10 @@ export class Exportacao {
         yPos += 12;
 
         // Tabela de participantes com design minimalista
-        const participantes = Object.entries(rodada.votos || {}).map(([id, jogador]) => {
-          const nome = jogador.nome;
-          const isOwner = jogador.nome === nomeDono;
-          return [isOwner ? `${nome} (Dono)` : nome, jogador.valor || '-'];
-        });
+        const participantes = rodada.votos.map(({ participanteId, nome, valor }) => [
+          participanteId === donoId ? `${nome} (Dono)` : nome,
+          valor,
+        ]);
 
         autoTable(pdf, {
           startY: yPos,

@@ -1,0 +1,37 @@
+import { apurar } from './votacao';
+
+describe('apurar', () => {
+  it('sugere a carta mais votada', () => {
+    const apuracao = apurar(['5', '8', '5']);
+
+    expect(apuracao.maisVotadas).toEqual(['5']);
+    expect(apuracao.sugestao).toBe('5');
+    expect(apuracao.total).toBe(3);
+  });
+
+  it('não sugere pontuação quando há empate', () => {
+    const apuracao = apurar(['5', '8']);
+
+    expect(apuracao.maisVotadas).toEqual(['5', '8']);
+    expect(apuracao.sugestao).toBe('');
+  });
+
+  it.each(['?', '☕'])('não sugere %s como pontuação', carta => {
+    const apuracao = apurar([carta, carta, '3']);
+
+    expect(apuracao.maisVotadas).toEqual([carta]);
+    expect(apuracao.sugestao).toBe('');
+  });
+
+  it('distribui os votos na ordem do baralho, não na ordem em que chegaram', () => {
+    expect(apurar(['☕', '13', '2', '13']).distribuicao).toEqual([
+      { carta: '2', votos: 1 },
+      { carta: '13', votos: 2 },
+      { carta: '☕', votos: 1 },
+    ]);
+  });
+
+  it('aceita uma votação sem votos', () => {
+    expect(apurar([])).toEqual({ total: 0, distribuicao: [], maisVotadas: [], sugestao: '' });
+  });
+});

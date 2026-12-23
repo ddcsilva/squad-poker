@@ -1,36 +1,37 @@
+import { inject, Service } from '@angular/core';
 import { Observable } from 'rxjs';
-import { Sala } from './sala.model';
-import { Usuario } from './usuario.model';
+import { FirestoreSalaRepository } from './firestore-sala-repository';
+import { Identificacao, Participante, Rodada, Sala } from './sala.model';
+
+/** Rodada pronta para ir ao histórico. O servidor registra a hora. */
+export type RodadaConcluida = Omit<Rodada, 'encerradaEm'>;
 
 /**
- * Interface para o repositório de salas
+ * Leitura e escrita de salas. Quem injeta recebe a versão do Firestore;
+ * os testes trocam por uma em memória.
  */
-export interface ISalaRepository {
-  /**
-   * Salva uma sala no repositório
-   * @param sala Sala a ser salva
-   */
-  salvar(sala: Sala): Promise<void>;
+@Service({ factory: () => inject(FirestoreSalaRepository) })
+export abstract class SalaRepository {
+  /** Falha com SalaNaoEncontradaError quando o código não existe. */
+  abstract observarSala(codigo: string): Observable<Sala>;
+  /** Na ordem em que entraram. */
+  abstract observarParticipantes(codigo: string): Observable<Participante[]>;
+  abstract observarMeuVoto(codigo: string, ciclo: number, uid: string): Observable<string | undefined>;
+  /** Votos por participante. Só pode ser lido depois da revelação. */
+  abstract observarVotos(codigo: string, ciclo: number): Observable<Record<string, string>>;
+  abstract observarRodadas(codigo: string): Observable<Rodada[]>;
 
-  /**
-   * Busca uma sala pelo ID
-   * @param id ID da sala
-   * @returns Sala encontrada ou null se não existir
-   */
-  buscarPorId(id: string): Promise<Sala | null>;
+  abstract criar(codigo: string, descricao: string, dono: Identificacao): Promise<void>;
+  /** Quem já estava na sala retoma o próprio lugar. */
+  abstract entrar(codigo: string, pessoa: Identificacao): Promise<void>;
+  abstract removerParticipante(codigo: string, id: string): Promise<void>;
+  /** Sem valor, retira o voto. */
+  abstract votar(codigo: string, ciclo: number, uid: string, valor: string | undefined): Promise<void>;
 
-  /**
-   * Adiciona um jogador à sala de forma atômica
-   * @param salaId ID da sala
-   * @param jogador Jogador a ser adicionado
-   * @returns Sala atualizada com o novo jogador
-   */
-  adicionarJogador(salaId: string, jogador: Usuario): Promise<Sala>;
-
-  /**
-   * Observable que emite atualizações da sala em tempo real
-   * @param id ID da sala a ser observada
-   * @returns Observable da sala
-   */
-  observar(id: string): Observable<Sala>;
+  abstract revelar(codigo: string): Promise<void>;
+  abstract votarDeNovo(codigo: string): Promise<void>;
+  abstract definirPontuacao(codigo: string, pontuacao: string): Promise<void>;
+  abstract iniciarRodada(codigo: string, descricao: string, concluida: RodadaConcluida): Promise<void>;
+  /** Guarda a rodada em andamento no histórico quando os votos já foram revelados. */
+  abstract encerrar(codigo: string, concluida: RodadaConcluida | undefined): Promise<void>;
 }

@@ -1,0 +1,233 @@
+import { computed, inject, Resource, resource, Service, Signal, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { Sessao } from '@core/sessao/sessao';
+import { mensagemDoErro, SalaNaoEncontradaError } from '@domain/sala/sala-errors';
+import { RodadaConcluida, SalaRepository } from '@domain/sala/sala-repository';
+import { Participante } from '@domain/sala/sala.model';
+import { apurar } from '@domain/sala/votacao';
+import { Avisos } from '@shared/ui/avisos/avisos';
+import { scan } from 'rxjs';
+
+export interface ParticipanteNaSala extends Participante {
+  dono: boolean;
+  /** Já votou na votação atual. */
+  votou: boolean;
+  /** Carta escolhida. Só existe depois da revelação. */
+  voto?: string;
+}
+
+/** `fora`: abriu o link sem ter entrado. `removido`: estava na sala e o moderador tirou. */
+export type Situacao = 'carregando' | 'erro' | 'fora' | 'removido' | 'dentro';
+
+/** Estado de uma sala aberta. Cada página de sala tem o seu, que se desfaz ao sair dela. */
+@Service({ autoProvided: false })
+export class SalaStore {
+  private readonly repositorio = inject(SalaRepository);
+  private readonly sessao = inject(Sessao);
+  private readonly avisos = inject(Avisos);
+
+  private readonly origemDoCodigo = signal<Signal<string> | undefined>(undefined);
+  private readonly saindo = signal(false);
+  private readonly _ocupado = signal(false);
+
+  private readonly uid = resource({ loader: () => this.sessao.identificar() });
+
+  private readonly salaRemota = rxResource({
+    params: () => (this.uid.hasValue() ? this.origemDoCodigo()?.() : undefined),
+    stream: ({ params: codigo }) => this.repositorio.observarSala(codigo),
+  });
+
+  readonly sala = computed(() => valorDe(this.salaRemota));
+  private readonly codigoAberto = computed(() => this.sala()?.codigo);
+
+  /** Só muda quando a votação muda, para as outras alterações da sala não reabrirem os listeners. */
+  private readonly votacao = computed(
+    () => {
+      const sala = this.sala();
+      return sala && { codigo: sala.codigo, ciclo: sala.ciclo };
+    },
+    { equal: (a, b) => a?.codigo === b?.codigo && a?.ciclo === b?.ciclo }
+  );
+
+  private readonly presenca = rxResource({
+    params: () => this.codigoAberto(),
+    stream: ({ params: codigo }) => {
+      const uid = this.uid.value();
+      return this.repositorio
+        .observarParticipantes(codigo)
+        .pipe(
+          scan(({ jaEntrei }, lista) => ({ lista, jaEntrei: jaEntrei || lista.some(({ id }) => id === uid) }), {
+            lista: [] as Participante[],
+            jaEntrei: false,
+          })
+        );
+    },
+  });
+
+  private readonly meuVotoRemoto = rxResource({
+    params: () => {
+      const votacao = this.votacao();
+      return votacao && { ...votacao, uid: this.uid.value()! };
+    },
+    stream: ({ params: { codigo, ciclo, uid } }) => this.repositorio.observarMeuVoto(codigo, ciclo, uid),
+  });
+
+  private readonly votosRevelados = rxResource({
+    params: () => (this.sala()?.status === 'revelada' ? this.votacao() : undefined),
+    stream: ({ params: { codigo, ciclo } }) => this.repositorio.observarVotos(codigo, ciclo),
+  });
+
+  private readonly rodadasRemotas = rxResource({
+    params: () => this.codigoAberto(),
+    stream: ({ params: codigo }) => this.repositorio.observarRodadas(codigo),
+  });
+
+  readonly participantes = computed<ParticipanteNaSala[]>(() => {
+    const sala = this.sala();
+    const votos = valorDe(this.votosRevelados);
+    return (valorDe(this.presenca)?.lista ?? []).map(participante => {
+      const votou = participante.tipo === 'participante' && participante.cicloVotado === sala?.ciclo;
+      return {
+        ...participante,
+        dono: participante.id === sala?.donoId,
+        votou,
+        voto: votou ? votos?.[participante.id] : undefined,
+      };
+    });
+  });
+
+  readonly eu = computed(() => this.participantes().find(({ id }) => id === valorDe(this.uid)));
+  readonly souDono = computed(() => !!this.sala() && this.sala()?.donoId === valorDe(this.uid));
+  readonly meuVoto = computed(() => (this.eu()?.votou ? valorDe(this.meuVotoRemoto) : undefined));
+
+  readonly votantes = computed(() => this.participantes().filter(({ tipo }) => tipo === 'participante'));
+  readonly faltamVotar = computed(() => this.votantes().filter(({ votou }) => !votou));
+
+  readonly apuracao = computed(() => apurar(this.participantes().flatMap(({ voto }) => voto ?? [])));
+  /** A escolhida pelo moderador ou, na falta dela, a sugerida pelos votos. */
+  readonly pontuacao = computed(() => this.sala()?.pontuacaoFinal || this.apuracao().sugestao);
+  readonly votosCarregados = computed(() => this.votosRevelados.hasValue());
+
+  readonly rodadas = computed(() => valorDe(this.rodadasRemotas) ?? []);
+  readonly rodadasCarregadas = computed(() => this.rodadasRemotas.hasValue());
+
+  /** Verdadeiro enquanto uma ação do moderador ou a saída está sendo gravada. */
+  readonly ocupado = this._ocupado.asReadonly();
+
+  private readonly falha = computed(() => this.uid.error() ?? this.salaRemota.error() ?? this.presenca.error());
+  readonly erro = computed(() => {
+    const falha = this.falha();
+    return falha && { mensagem: mensagemDoErro(falha), definitivo: falha instanceof SalaNaoEncontradaError };
+  });
+
+  readonly situacao = computed<Situacao>(() => {
+    if (this.falha()) return 'erro';
+    const sala = this.sala();
+    const presenca = valorDe(this.presenca);
+    if (!sala || !presenca) return 'carregando';
+    if (this.eu() || this.saindo() || sala.status === 'encerrada') return 'dentro';
+    return presenca.jaEntrei ? 'removido' : 'fora';
+  });
+
+  private readonly rodadaConcluida = computed<RodadaConcluida | undefined>(() => {
+    const sala = this.sala();
+    if (!sala || !this.votosCarregados()) return undefined;
+    return {
+      numero: sala.rodada,
+      descricao: sala.descricao,
+      pontuacaoFinal: this.pontuacao(),
+      votos: this.participantes().flatMap(({ id, nome, cor, voto }) =>
+        voto ? [{ participanteId: id, nome, cor, valor: voto }] : []
+      ),
+    };
+  });
+
+  abrir(codigo: Signal<string>): void {
+    this.origemDoCodigo.set(codigo);
+  }
+
+  tentarDeNovo(): void {
+    for (const recurso of [this.uid, this.salaRemota, this.presenca]) {
+      if (recurso.error()) recurso.reload();
+    }
+  }
+
+  /** Escolher a mesma carta de novo retira o voto. */
+  async votar(carta: string): Promise<void> {
+    const votacao = this.votacao();
+    const eu = this.eu();
+    if (!votacao || eu?.tipo !== 'participante') return;
+
+    const valor = this.meuVoto() === carta ? undefined : carta;
+    navigator.vibrate?.(valor ? 50 : 30);
+    try {
+      await this.repositorio.votar(votacao.codigo, votacao.ciclo, eu.id, valor);
+    } catch (erro) {
+      this.avisarErro(erro);
+    }
+  }
+
+  revelar(): Promise<boolean> {
+    return this.executar(codigo => this.repositorio.revelar(codigo));
+  }
+
+  votarDeNovo(): Promise<boolean> {
+    return this.executar(codigo => this.repositorio.votarDeNovo(codigo));
+  }
+
+  definirPontuacao(pontuacao: string): Promise<boolean> {
+    return this.executar(codigo => this.repositorio.definirPontuacao(codigo, pontuacao));
+  }
+
+  async iniciarRodada(descricao: string): Promise<boolean> {
+    const concluida = this.rodadaConcluida();
+    if (!concluida) return false;
+    return this.executar(codigo => this.repositorio.iniciarRodada(codigo, descricao, concluida));
+  }
+
+  encerrar(): Promise<boolean> {
+    return this.executar(codigo => this.repositorio.encerrar(codigo, this.rodadaConcluida()));
+  }
+
+  removerParticipante(id: string): Promise<boolean> {
+    return this.executar(codigo => this.repositorio.removerParticipante(codigo, id));
+  }
+
+  /** O criador encerra a sala ao sair. Uma sala já encerrada fica como está. */
+  async sair(): Promise<boolean> {
+    const eu = this.eu();
+    if (!eu || this.sala()?.status === 'encerrada') return true;
+
+    this.saindo.set(true);
+    const saiu = await (this.souDono() ? this.encerrar() : this.removerParticipante(eu.id));
+    this.saindo.set(saiu);
+    return saiu;
+  }
+
+  /** Devolve false, e avisa o motivo, quando a ação falha. */
+  private async executar(acao: (codigo: string) => Promise<void>): Promise<boolean> {
+    const codigo = this.codigoAberto();
+    if (!codigo || this.ocupado()) return false;
+
+    this._ocupado.set(true);
+    try {
+      await acao(codigo);
+      return true;
+    } catch (erro) {
+      this.avisarErro(erro);
+      return false;
+    } finally {
+      this._ocupado.set(false);
+    }
+  }
+
+  private avisarErro(erro: unknown): void {
+    console.error(erro);
+    this.avisos.mostrar(mensagemDoErro(erro), { tipo: 'erro' });
+  }
+}
+
+/** Ler `value()` de um recurso que falhou lança o erro; aqui ele vira undefined. */
+function valorDe<T>(recurso: Resource<T>): T | undefined {
+  return recurso.hasValue() ? recurso.value() : undefined;
+}

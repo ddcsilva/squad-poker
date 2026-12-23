@@ -1,12 +1,13 @@
-import { Component, OnInit, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, computed, inject, input, signal, ChangeDetectionStrategy } from '@angular/core';
 
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { SalaService } from '@domain/sala/sala-service';
-import { Sessao } from '@core/sessao/sessao';
 import { SafeHtml } from '@angular/platform-browser';
 import { Icones } from '@shared/ui/icone/icones';
-import { SalaValidators } from '@domain/sala/validacao-sala';
+import { normalizarCodigoSala } from '@domain/sala/codigo-sala';
+import { mensagemDoErro } from '@domain/sala/sala-errors';
+import { limparTexto, validarCodigo, validarDescricao, validarNome } from '@domain/sala/validacao';
+import { AcessoSala } from './acesso-sala';
 
 @Component({
     selector: 'app-entrada',
@@ -16,9 +17,11 @@ import { SalaValidators } from '@domain/sala/validacao-sala';
 })
 export class Entrada implements OnInit {
   private iconesService = inject(Icones);
-  private salaService = inject(SalaService);
-  private usuarioService = inject(Sessao);
+  private acesso = inject(AcessoSala);
   private router = inject(Router);
+
+  /** Código vindo do convite, em /?sala=CODIGO. */
+  readonly sala = input<string>();
 
   modo = signal<'criar' | 'entrar'>('criar');
   nomeUsuario = signal<string>('');
@@ -43,11 +46,10 @@ export class Entrada implements OnInit {
   }
 
   ngOnInit(): void {
-    const navigation = this.router.getCurrentNavigation();
-    const mensagem = navigation?.extras?.state?.['mensagem'];
-
-    if (mensagem) {
-      this.mostrarErro(mensagem);
+    const codigo = this.sala();
+    if (codigo) {
+      this.modo.set('entrar');
+      this.codigoSala.set(codigo);
     }
   }
 
@@ -82,66 +84,37 @@ export class Entrada implements OnInit {
   }
 
   async criarSala(): Promise<void> {
-    if (this.botaoCriarHabilitado()) {
-      try {
-        this.criandoSala.set(true);
+    const erro = validarNome(this.nomeUsuario()) ?? validarDescricao(this.descricaoSala());
+    if (erro) return this.mostrarErro(erro);
 
-        const resultadoValidacao = SalaValidators.validarEntradaCriarSala({
-          nome: this.nomeUsuario(),
-          descricao: this.descricaoSala(),
-          tipo: this.tipoUsuario(),
-        });
-
-        if (!resultadoValidacao.valido) {
-          this.mostrarErro(resultadoValidacao.erros[0]);
-          return;
-        }
-
-        const dadosSeguros = resultadoValidacao.dadosSanitizados!;
-        const sala = await this.salaService.criarSala(dadosSeguros.nome, dadosSeguros.descricao, dadosSeguros.tipo);
-        const usuario = sala.jogadores[0];
-
-        this.usuarioService.definirUsuario(usuario);
-
-        this.router.navigate(['/sala', sala.id]);
-      } catch (error: any) {
-        console.error('Erro ao criar sala:', error);
-        this.mostrarErro(error.message || 'Erro ao criar sala');
-      } finally {
-        this.criandoSala.set(false);
-      }
+    this.criandoSala.set(true);
+    try {
+      const codigo = await this.acesso.criar(this.pessoa(), limparTexto(this.descricaoSala()));
+      await this.router.navigate(['/sala', codigo]);
+    } catch (error) {
+      this.mostrarErro(mensagemDoErro(error));
+    } finally {
+      this.criandoSala.set(false);
     }
   }
 
   async entrarEmSala(): Promise<void> {
-    if (this.botaoEntrarHabilitado()) {
-      try {
-        this.entrandoSala.set(true);
+    const erro = validarNome(this.nomeUsuario()) ?? validarCodigo(this.codigoSala());
+    if (erro) return this.mostrarErro(erro);
 
-        const resultadoValidacao = SalaValidators.validarEntradaEntrarSala({
-          nome: this.nomeUsuario(),
-          codigo: this.codigoSala(),
-          tipo: this.tipoUsuario(),
-        });
-
-        if (!resultadoValidacao.valido) {
-          this.mostrarErro(resultadoValidacao.erros[0]);
-          return;
-        }
-
-        const dadosSeguros = resultadoValidacao.dadosSanitizados!;
-        const sala = await this.salaService.entrarEmSala(dadosSeguros.codigo, dadosSeguros.nome, dadosSeguros.tipo);
-        const usuario = sala.jogadores[sala.jogadores.length - 1];
-
-        this.usuarioService.definirUsuario(usuario);
-
-        this.router.navigate(['/sala', sala.id]);
-      } catch (error: any) {
-        console.error('Erro ao entrar na sala:', error);
-        this.mostrarErro(error.message || 'Erro ao entrar na sala');
-      } finally {
-        this.entrandoSala.set(false);
-      }
+    this.entrandoSala.set(true);
+    try {
+      const codigo = normalizarCodigoSala(this.codigoSala());
+      await this.acesso.entrar(this.pessoa(), codigo);
+      await this.router.navigate(['/sala', codigo]);
+    } catch (error) {
+      this.mostrarErro(mensagemDoErro(error));
+    } finally {
+      this.entrandoSala.set(false);
     }
+  }
+
+  private pessoa() {
+    return { nome: limparTexto(this.nomeUsuario()), tipo: this.tipoUsuario() };
   }
 }

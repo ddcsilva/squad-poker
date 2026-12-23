@@ -1,6 +1,6 @@
 import { Component, input, output, ChangeDetectionStrategy } from '@angular/core';
 import { NgClass } from '@angular/common';
-import { Usuario } from '@domain/sala/usuario.model';
+import { Participante } from '@domain/sala/sala.model';
 import { Confirmacao } from '@shared/ui/dialogo/confirmacao';
 
 @Component({
@@ -11,8 +11,8 @@ import { Confirmacao } from '@shared/ui/dialogo/confirmacao';
 })
 export class CabecalhoSala {
   readonly codigoSala = input<string>('');
-  readonly usuario = input<Usuario | null>(null);
-  readonly status = input<'aguardando' | 'encerrada'>('aguardando');
+  readonly usuario = input<Participante>();
+  readonly encerrada = input(false);
   readonly descricaoVotacao = input<string>('');
   readonly copiado = input<boolean>(false);
   readonly ehDono = input<boolean>(false);

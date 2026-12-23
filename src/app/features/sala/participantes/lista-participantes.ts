@@ -1,7 +1,7 @@
 import { Component, inject, input, output, ChangeDetectionStrategy } from '@angular/core';
 import { NgClass } from '@angular/common';
-import { Usuario } from '@domain/sala/usuario.model';
-import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
+import { ParticipanteNaSala } from '../sala-store';
+import { SafeHtml } from '@angular/platform-browser';
 import { Icones } from '@shared/ui/icone/icones';
 
 @Component({
@@ -13,8 +13,7 @@ import { Icones } from '@shared/ui/icone/icones';
 export class ListaParticipantes {
   private iconesService = inject(Icones);
 
-  readonly jogadores = input<Usuario[]>([]);
-  readonly nomeDono = input<string>('');
+  readonly participantes = input<ParticipanteNaSala[]>([]);
   readonly permissaoRemover = input<boolean>(false);
 
   readonly removerJogador = output<string>();
@@ -27,7 +26,7 @@ export class ListaParticipantes {
     return this.iconesService.iconeExcluir;
   }
 
-  trackByJogadorId(index: number, jogador: Usuario): string {
+  trackByJogadorId(index: number, jogador: ParticipanteNaSala): string {
     return jogador.id;
   }
 
@@ -35,23 +34,23 @@ export class ListaParticipantes {
     return nome.charAt(0).toUpperCase();
   }
 
-  ehDonoDaSala(jogador: Usuario): boolean {
-    return jogador.nome === this.nomeDono();
+  ehDonoDaSala(jogador: ParticipanteNaSala): boolean {
+    return jogador.dono;
   }
 
-  obterClasseStatus(jogador: Usuario): string {
-    return jogador.voto !== null ? 'text-green-600' : 'text-gray-400';
+  obterClasseStatus(jogador: ParticipanteNaSala): string {
+    return jogador.votou ? 'text-green-600' : 'text-gray-400';
   }
 
-  podeRemoverJogador(jogador: Usuario): boolean {
-    return this.permissaoRemover() && jogador.nome !== this.nomeDono();
+  podeRemoverJogador(jogador: ParticipanteNaSala): boolean {
+    return this.permissaoRemover() && !jogador.dono;
   }
 
-  obterStatusTexto(jogador: Usuario): string {
-    return jogador.voto !== null ? 'Votou' : 'Não votou';
+  obterStatusTexto(jogador: ParticipanteNaSala): string {
+    return jogador.votou ? 'Votou' : 'Não votou';
   }
 
-  obterTipoTexto(jogador: Usuario): string {
+  obterTipoTexto(jogador: ParticipanteNaSala): string {
     return jogador.tipo === 'participante' ? '🎮 Jogador' : '👁️ Espectador';
   }
 

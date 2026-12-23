@@ -1,14 +1,33 @@
-import { EnvironmentProviders, InjectionToken, inject, makeEnvironmentProviders } from '@angular/core';
-import { FirebaseApp, FirebaseOptions, initializeApp } from 'firebase/app';
-import { Firestore, getFirestore } from 'firebase/firestore';
+import { inject, InjectionToken } from '@angular/core';
+import { environment } from '@environments/environment';
+import { FirebaseApp, initializeApp } from 'firebase/app';
+import {
+  Auth,
+  browserLocalPersistence,
+  connectAuthEmulator,
+  indexedDBLocalPersistence,
+  initializeAuth,
+} from 'firebase/auth';
+import { connectFirestoreEmulator, Firestore, getFirestore } from 'firebase/firestore';
 
-const FIREBASE_APP = new InjectionToken<FirebaseApp>('FirebaseApp');
+const FIREBASE_APP = new InjectionToken<FirebaseApp>('FirebaseApp', {
+  factory: () => initializeApp(environment.firebase),
+});
 
-export const FIRESTORE = new InjectionToken<Firestore>('Firestore');
+export const AUTH = new InjectionToken<Auth>('Auth', {
+  factory: () => {
+    const auth = initializeAuth(inject(FIREBASE_APP), {
+      persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+    });
+    if (environment.emuladores) connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+    return auth;
+  },
+});
 
-export function provideFirebase(opcoes: FirebaseOptions): EnvironmentProviders {
-  return makeEnvironmentProviders([
-    { provide: FIREBASE_APP, useFactory: () => initializeApp(opcoes) },
-    { provide: FIRESTORE, useFactory: () => getFirestore(inject(FIREBASE_APP)) },
-  ]);
-}
+export const FIRESTORE = new InjectionToken<Firestore>('Firestore', {
+  factory: () => {
+    const firestore = getFirestore(inject(FIREBASE_APP));
+    if (environment.emuladores) connectFirestoreEmulator(firestore, '127.0.0.1', 8080);
+    return firestore;
+  },
+});

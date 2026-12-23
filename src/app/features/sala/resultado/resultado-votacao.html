@@ -13,7 +13,7 @@
             <input
               type="text"
               [value]="pontuacaoFinal()"
-              (input)="aoPontuacaoFinalMudada($event)"
+              (change)="aoPontuacaoFinalMudada($event)"
               class="w-16 px-2 py-1 text-center border rounded-md focus:ring-2 focus:ring-poker-blue focus:border-transparent"
               aria-label="Definir pontuação final" />
             </div>
@@ -55,7 +55,7 @@
 
     <!-- Visualização dos votos -->
     <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4" role="list" aria-label="Votos dos participantes">
-      @for (jogador of jogadores(); track trackById($index, jogador)) {
+      @for (jogador of participantes(); track trackById($index, jogador)) {
         <div
           class="bg-white p-3 rounded-lg border border-gray-200 animate-fade-in"
           role="listitem">
@@ -68,7 +68,7 @@
             </div>
             <div class="font-medium flex items-center">
               {{ jogador.nome }}
-              @if (jogador.nome === nomeDono()) {
+              @if (jogador.dono) {
                 <span
                   class="ml-1 inline-flex items-center align-middle"
                   title="Criador da sala"

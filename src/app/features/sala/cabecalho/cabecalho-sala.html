@@ -21,18 +21,8 @@
       <!-- Status da sala -->
       <span
         class="flex items-center text-sm font-medium"
-        [ngClass]="{
-          'text-green-600': status() === 'aguardando',
-          'text-red-600': status() === 'encerrada'
-        }">
-        @switch (status()) {
-          @case ('aguardando') {
-            <span>🟢 Sala Ativa</span>
-          }
-          @case ('encerrada') {
-            <span>🔴 Sala Encerrada</span>
-          }
-        }
+        [ngClass]="encerrada() ? 'text-red-600' : 'text-green-600'">
+        <span>{{ encerrada() ? '🔴 Sala Encerrada' : '🟢 Sala Ativa' }}</span>
       </span>
 
       <!-- Avatar -->

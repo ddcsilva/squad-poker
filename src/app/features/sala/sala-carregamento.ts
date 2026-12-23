@@ -1,6 +1,4 @@
-import { Component, inject, input, output, ChangeDetectionStrategy } from '@angular/core';
-
-import { Router } from '@angular/router';
+import { Component, input, output, ChangeDetectionStrategy } from '@angular/core';
 
 @Component({
     selector: 'app-sala-carregamento',
@@ -10,9 +8,7 @@ import { Router } from '@angular/router';
 })
 export class SalaCarregamento {
   readonly carregando = input<boolean>(false);
-  readonly erro = input<string | null>(null);
+  readonly erro = input<string>();
 
   readonly voltar = output<void>();
-
-  router = inject(Router);
 }

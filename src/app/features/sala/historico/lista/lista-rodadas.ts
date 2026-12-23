@@ -1,7 +1,7 @@
 import { Component, inject, input, output, ChangeDetectionStrategy } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { HistoricoRodada } from '@domain/sala/sala.model';
-import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
+import { Rodada } from '@domain/sala/sala.model';
+import { SafeHtml } from '@angular/platform-browser';
 import { Icones } from '@shared/ui/icone/icones';
 
 @Component({
@@ -13,10 +13,10 @@ import { Icones } from '@shared/ui/icone/icones';
 export class ListaRodadas {
   private iconesService = inject(Icones);
 
-  readonly historicoRodadas = input<HistoricoRodada[]>([]);
+  readonly rodadas = input<Rodada[]>([]);
   readonly exportandoPDF = input<boolean>(false);
 
-  readonly selecionarRodada = output<HistoricoRodada>();
+  readonly selecionarRodada = output<Rodada>();
   readonly exportarHistorico = output<void>();
 
   get iconeDownload(): SafeHtml {
@@ -27,7 +27,7 @@ export class ListaRodadas {
     return this.iconesService.iconeCarregando;
   }
 
-  trackByRodadaNumero(index: number, rodada: HistoricoRodada): number {
+  trackByRodadaNumero(index: number, rodada: Rodada): number {
     return rodada.numero;
   }
 }

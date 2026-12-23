@@ -1,6 +1,6 @@
 import { Component, inject, input, ChangeDetectionStrategy } from '@angular/core';
 
-import { Usuario } from '@domain/sala/usuario.model';
+import { TipoParticipacao } from '@domain/sala/sala.model';
 import { SafeHtml } from '@angular/platform-browser';
 import { Icones } from '@shared/ui/icone/icones';
 
@@ -14,7 +14,8 @@ export class StatusVotacao {
   private iconesService = inject(Icones);
 
   readonly numeroRodada = input<number>(1);
-  readonly usuario = input<Usuario | null>(null);
+  readonly tipoUsuario = input<TipoParticipacao>();
+  readonly voto = input<string>();
   readonly votosRevelados = input<boolean>(false);
 
   get iconeVotou(): SafeHtml {

@@ -1,199 +1,275 @@
-import { Injectable, inject } from '@angular/core';
-import { doc, setDoc, getDoc, onSnapshot, runTransaction } from 'firebase/firestore';
+import { inject, Service } from '@angular/core';
 import { FIRESTORE } from '@core/firebase/firebase';
-import { Usuario } from './usuario.model';
+import { FirebaseError } from 'firebase/app';
 import {
-  SalaNaoEncontradaError,
-  SalaEncerradaError,
-} from './sala-errors';
-import { Observable } from 'rxjs';
-import { Sala, HistoricoRodada } from './sala.model';
-import { ISalaRepository } from './sala-repository';
+  collection,
+  deleteDoc,
+  doc,
+  DocumentReference,
+  DocumentSnapshot,
+  getDocs,
+  onSnapshot,
+  Query,
+  QuerySnapshot,
+  runTransaction,
+  serverTimestamp,
+  Timestamp,
+  Transaction,
+  writeBatch,
+} from 'firebase/firestore';
+import { map, Observable } from 'rxjs';
+import { escolherCor } from './cores';
+import { OperacaoInvalidaError, SalaEncerradaError, SalaError, SalaNaoEncontradaError } from './sala-errors';
+import type { RodadaConcluida, SalaRepository } from './sala-repository';
+import { Identificacao, Participante, Rodada, Sala, VotoDaRodada } from './sala.model';
 
 /**
- * Implementação do repositório de salas usando Firebase Firestore
+ * Cada pessoa grava só os próprios documentos, então votos simultâneos não se sobrescrevem.
+ * O acesso é controlado por firestore.rules:
+ *
+ *   salas/{codigo}
+ *     participantes/{uid}
+ *     votacoes/{ciclo}/votos/{uid}
+ *     rodadas/{numero}
  */
-@Injectable({
-  providedIn: 'root',
-})
-export class FirestoreSalaRepository implements ISalaRepository {
-  private firestore = inject(FIRESTORE);
+@Service()
+export class FirestoreSalaRepository implements SalaRepository {
+  private readonly firestore = inject(FIRESTORE);
 
-  /**
-   * Salva uma sala no Firestore
-   */
-  async salvar(sala: Sala): Promise<void> {
-    try {
-      const salaRef = doc(this.firestore, 'salas', sala.id);
-      await setDoc(salaRef, sala, { merge: true });
-    } catch (error) {
-      console.error('Erro ao salvar sala:', error);
-      throw new Error('Não foi possível salvar os dados da sala');
-    }
+  observarSala(codigo: string): Observable<Sala> {
+    return observar(this.refSala(codigo)).pipe(map(lerSala));
   }
 
-  /**
-   * Busca uma sala pelo ID no Firestore
-   */
-  async buscarPorId(id: string): Promise<Sala | null> {
-    try {
-      const salaRef = doc(this.firestore, 'salas', id);
-      const snapshot = await getDoc(salaRef);
-
-      if (!snapshot.exists()) {
-        return null;
-      }
-
-      return this.converterParaSala(snapshot.data() as Record<string, unknown>, id);
-    } catch (error) {
-      console.error('Erro ao buscar sala:', error);
-      throw new Error('Não foi possível buscar a sala');
-    }
+  observarParticipantes(codigo: string): Observable<Participante[]> {
+    return observar(collection(this.refSala(codigo), 'participantes')).pipe(
+      map(({ docs }) => docs.map(lerParticipante).sort((a, b) => +a.entrouEm - +b.entrouEm))
+    );
   }
 
-  /**
-   * Adiciona um jogador à sala de forma atômica usando Firestore Transaction
-   */
-  async adicionarJogador(salaId: string, jogador: Usuario): Promise<Sala> {
-    const salaRef = doc(this.firestore, 'salas', salaId);
+  observarMeuVoto(codigo: string, ciclo: number, uid: string): Observable<string | undefined> {
+    return observar(this.refVoto(codigo, ciclo, uid)).pipe(map(voto => voto.data()?.['valor']));
+  }
 
-    return runTransaction(this.firestore, async (transaction) => {
-      const snapshot = await transaction.get(salaRef);
+  observarVotos(codigo: string, ciclo: number): Observable<Record<string, string>> {
+    return observar(collection(this.refSala(codigo), 'votacoes', `${ciclo}`, 'votos')).pipe(
+      map(({ docs }) => Object.fromEntries(docs.map(voto => [voto.id, voto.data()['valor']])))
+    );
+  }
 
-      if (!snapshot.exists()) {
-        throw new SalaNaoEncontradaError(salaId);
-      }
+  observarRodadas(codigo: string): Observable<Rodada[]> {
+    return observar(collection(this.refSala(codigo), 'rodadas')).pipe(
+      map(({ docs }) => docs.map(lerRodada).sort((a, b) => a.numero - b.numero))
+    );
+  }
 
-      const data = snapshot.data();
-
-      if (data['status'] === 'encerrada') {
-        throw new SalaEncerradaError();
-      }
-
-      const sala = this.converterParaSala(data, salaId);
-      sala.jogadores.push(jogador);
-
-      transaction.update(salaRef, { jogadores: sala.jogadores });
-
-      return sala;
+  criar(codigo: string, descricao: string, dono: Identificacao): Promise<void> {
+    return traduzirErros(async () => {
+      const lote = writeBatch(this.firestore);
+      lote.set(this.refSala(codigo), {
+        donoId: dono.id,
+        descricao,
+        status: 'votando',
+        rodada: 1,
+        ciclo: 1,
+        pontuacaoFinal: '',
+        criadaEm: serverTimestamp(),
+      });
+      lote.set(this.refParticipante(codigo, dono.id), novoParticipante(dono, []));
+      await lote.commit();
     });
   }
 
-  /**
-   * Cria um Observable que emite atualizações da sala em tempo real
-   */
-  observar(id: string): Observable<Sala> {
-    const salaRef = doc(this.firestore, 'salas', id);
+  entrar(codigo: string, pessoa: Identificacao): Promise<void> {
+    return traduzirErros(async () => {
+      const presentes = await getDocs(collection(this.refSala(codigo), 'participantes'));
+      const cores = presentes.docs.map(participante => participante.data()['cor']);
+      const ref = this.refParticipante(codigo, pessoa.id);
 
-    return new Observable<Sala>(observer => {
-      const unsubscribe = onSnapshot(
-        salaRef,
-        snapshot => {
-          if (snapshot.exists()) {
-            try {
-              const sala = this.converterParaSala(snapshot.data() as Record<string, unknown>, id);
-              observer.next(sala);
-            } catch (error) {
-              observer.error(new Error('Falha ao processar dados da sala'));
-            }
-          } else {
-            observer.error(new Error('Sala não encontrada'));
-          }
-        },
-        error => {
-          console.error('Erro ao observar sala:', error);
-          observer.error(new Error('Falha ao observar a sala'));
+      await this.alterar(codigo, async transacao => {
+        const { id: _, ...dados } = pessoa;
+        if ((await transacao.get(ref)).exists()) {
+          transacao.update(ref, pessoa.tipo === 'espectador' ? { ...dados, cicloVotado: 0 } : dados);
+        } else {
+          transacao.set(ref, novoParticipante(pessoa, cores));
         }
-      );
-
-      // Retorna a função para cancelar a subscription
-      return unsubscribe;
+      });
     });
   }
 
-  /**
-   * Converte dados brutos do Firestore para o modelo Sala com validação de shape
-   */
-  private converterParaSala(data: Record<string, unknown>, id: string): Sala {
-    const criadaEm = this.converterTimestampParaDate(data['criadaEm']);
+  removerParticipante(codigo: string, id: string): Promise<void> {
+    return traduzirErros(() => deleteDoc(this.refParticipante(codigo, id)));
+  }
 
-    const historicoRodadas: HistoricoRodada[] = Array.isArray(data['historicoRodadas'])
-      ? data['historicoRodadas'].map((rodada: Record<string, unknown>) => ({
-          numero: Number(rodada['numero'] ?? 0),
-          descricao: String(rodada['descricao'] ?? ''),
-          pontuacaoFinal: String(rodada['pontuacaoFinal'] ?? ''),
-          votos: this.converterVotos(rodada['votos']),
-          timestamp: this.converterTimestampParaDate(rodada['timestamp']),
-        }))
-      : [];
+  votar(codigo: string, ciclo: number, uid: string, valor: string | undefined): Promise<void> {
+    return traduzirErros(() => {
+      const lote = writeBatch(this.firestore);
+      const voto = this.refVoto(codigo, ciclo, uid);
+      if (valor) lote.set(voto, { valor });
+      else lote.delete(voto);
+      lote.update(this.refParticipante(codigo, uid), { cicloVotado: valor ? ciclo : 0 });
+      return lote.commit();
+    });
+  }
 
-    return {
-      id,
-      nomeDono: String(data['nomeDono'] ?? ''),
-      descricaoVotacao: String(data['descricaoVotacao'] ?? ''),
-      jogadores: this.converterJogadores(data['jogadores']),
-      status: data['status'] === 'encerrada' ? 'encerrada' : 'aguardando',
-      votosRevelados: Boolean(data['votosRevelados']),
-      rodadaAtual: Number(data['rodadaAtual'] ?? 1),
-      historicoRodadas,
-      criadaEm,
+  revelar(codigo: string): Promise<void> {
+    return this.moderar(codigo, 'votando', (transacao, ref) => {
+      transacao.update(ref, { status: 'revelada' });
+    });
+  }
+
+  votarDeNovo(codigo: string): Promise<void> {
+    return this.moderar(codigo, 'revelada', (transacao, ref, sala) => {
+      transacao.update(ref, { status: 'votando', ciclo: sala.ciclo + 1, pontuacaoFinal: '' });
+    });
+  }
+
+  definirPontuacao(codigo: string, pontuacaoFinal: string): Promise<void> {
+    return this.moderar(codigo, 'revelada', (transacao, ref) => {
+      transacao.update(ref, { pontuacaoFinal });
+    });
+  }
+
+  iniciarRodada(codigo: string, descricao: string, concluida: RodadaConcluida): Promise<void> {
+    return this.moderar(codigo, 'revelada', (transacao, ref, sala) => {
+      this.arquivar(transacao, ref, concluida);
+      transacao.update(ref, {
+        descricao,
+        status: 'votando',
+        rodada: sala.rodada + 1,
+        ciclo: sala.ciclo + 1,
+        pontuacaoFinal: '',
+      });
+    });
+  }
+
+  encerrar(codigo: string, concluida: RodadaConcluida | undefined): Promise<void> {
+    return traduzirErros(() =>
+      this.alterar(codigo, async (transacao, ref, sala) => {
+        if (concluida && sala.status === 'revelada') this.arquivar(transacao, ref, concluida);
+        transacao.update(ref, { status: 'encerrada' });
+      })
+    );
+  }
+
+  /** Ação do moderador que só faz sentido em um status. Fora dele nada muda, o que torna o clique duplo inofensivo. */
+  private moderar(
+    codigo: string,
+    status: Sala['status'],
+    acao: (transacao: Transaction, ref: DocumentReference, sala: Sala) => void
+  ): Promise<void> {
+    return traduzirErros(() =>
+      this.alterar(codigo, async (transacao, ref, sala) => {
+        if (sala.status === status) acao(transacao, ref, sala);
+      })
+    );
+  }
+
+  private alterar(
+    codigo: string,
+    acao: (transacao: Transaction, ref: DocumentReference, sala: Sala) => Promise<void>
+  ): Promise<void> {
+    const ref = this.refSala(codigo);
+    return runTransaction(this.firestore, async transacao => {
+      const sala = lerSala(await transacao.get(ref));
+      if (sala.status === 'encerrada') throw new SalaEncerradaError();
+      await acao(transacao, ref, sala);
+    });
+  }
+
+  private arquivar(transacao: Transaction, sala: DocumentReference, { numero, ...dados }: RodadaConcluida): void {
+    transacao.set(doc(sala, 'rodadas', `${numero}`), { ...dados, encerradaEm: serverTimestamp() });
+  }
+
+  private refSala(codigo: string): DocumentReference {
+    return doc(this.firestore, 'salas', codigo);
+  }
+
+  private refParticipante(codigo: string, uid: string): DocumentReference {
+    return doc(this.refSala(codigo), 'participantes', uid);
+  }
+
+  private refVoto(codigo: string, ciclo: number, uid: string): DocumentReference {
+    return doc(this.refSala(codigo), 'votacoes', `${ciclo}`, 'votos', uid);
+  }
+}
+
+function observar(ref: DocumentReference): Observable<DocumentSnapshot>;
+function observar(ref: Query): Observable<QuerySnapshot>;
+/**
+ * Acompanha um documento ou coleção a partir da primeira resposta do servidor. Antes dela o cache
+ * pode estar incompleto, e uma sala apenas não carregada pareceria inexistente.
+ */
+function observar(ref: DocumentReference | Query): Observable<DocumentSnapshot | QuerySnapshot> {
+  return new Observable(inscrito => {
+    let sincronizado = false;
+    const emitir = (instantaneo: DocumentSnapshot | QuerySnapshot) => {
+      sincronizado ||= !instantaneo.metadata.fromCache;
+      if (sincronizado) inscrito.next(instantaneo);
     };
+    const falhar = (erro: unknown) => inscrito.error(traduzir(erro));
+    const opcoes = { includeMetadataChanges: true };
+
+    return ref instanceof DocumentReference
+      ? onSnapshot(ref, opcoes, emitir, falhar)
+      : onSnapshot(ref, opcoes, emitir, falhar);
+  });
+}
+
+function novoParticipante({ nome, tipo }: Identificacao, coresEmUso: string[]) {
+  return { nome, tipo, cor: escolherCor(coresEmUso), cicloVotado: 0, entrouEm: serverTimestamp() };
+}
+
+function lerSala(documento: DocumentSnapshot): Sala {
+  const dados = documento.data();
+  if (!dados) throw new SalaNaoEncontradaError();
+  const { donoId, descricao, status, rodada, ciclo, pontuacaoFinal } = dados as Omit<Sala, 'codigo'>;
+  return { codigo: documento.id, donoId, descricao, status, rodada, ciclo, pontuacaoFinal };
+}
+
+function lerParticipante(documento: DocumentSnapshot): Participante {
+  const dados = documento.data({ serverTimestamps: 'estimate' })!;
+  return {
+    id: documento.id,
+    nome: dados['nome'],
+    cor: dados['cor'],
+    tipo: dados['tipo'],
+    cicloVotado: dados['cicloVotado'],
+    entrouEm: (dados['entrouEm'] as Timestamp).toDate(),
+  };
+}
+
+function lerRodada(documento: DocumentSnapshot): Rodada {
+  const dados = documento.data({ serverTimestamps: 'estimate' })!;
+  return {
+    numero: Number(documento.id),
+    descricao: dados['descricao'],
+    pontuacaoFinal: dados['pontuacaoFinal'],
+    votos: dados['votos'] as VotoDaRodada[],
+    encerradaEm: (dados['encerradaEm'] as Timestamp).toDate(),
+  };
+}
+
+async function traduzirErros<T>(acao: () => Promise<T>): Promise<T> {
+  try {
+    return await acao();
+  } catch (erro) {
+    throw traduzir(erro);
   }
+}
 
-  /**
-   * Converte e valida o array de jogadores do Firestore
-   */
-  private converterJogadores(jogadores: unknown): Usuario[] {
-    if (!Array.isArray(jogadores)) return [];
-    return jogadores
-      .filter((j): j is Record<string, unknown> => j != null && typeof j === 'object')
-      .map((j) => ({
-        id: String(j['id'] ?? ''),
-        nome: String(j['nome'] ?? ''),
-        voto: j['voto'] != null ? String(j['voto']) : null,
-        cor: String(j['cor'] ?? ''),
-        tipo: j['tipo'] === 'espectador' ? 'espectador' as const : 'participante' as const,
-      }));
-  }
-
-  /**
-   * Converte e valida o mapa de votos de uma rodada
-   */
-  private converterVotos(votos: unknown): HistoricoRodada['votos'] {
-    if (votos == null || typeof votos !== 'object') return {};
-    const resultado: HistoricoRodada['votos'] = {};
-    for (const [jogadorId, voto] of Object.entries(votos as Record<string, unknown>)) {
-      if (voto != null && typeof voto === 'object') {
-        const v = voto as Record<string, unknown>;
-        resultado[jogadorId] = {
-          valor: String(v['valor'] ?? ''),
-          nome: String(v['nome'] ?? ''),
-          cor: String(v['cor'] ?? ''),
-        };
-      }
-    }
-    return resultado;
-  }
-
-  /**
-   * Converte um timestamp do Firestore para um objeto Date do JavaScript
-   */
-  private converterTimestampParaDate(timestamp: unknown): Date {
-    if (!timestamp) return new Date();
-
-    // Se já for uma data, retorna ela mesma
-    if (timestamp instanceof Date) return timestamp;
-
-    // Se for um timestamp do Firestore (tem propriedade seconds)
-    if (typeof timestamp === 'object' && timestamp !== null && 'seconds' in timestamp) {
-      return new Date((timestamp as { seconds: number }).seconds * 1000);
-    }
-
-    // Tenta converter string ou number para Date
-    if (typeof timestamp === 'string' || typeof timestamp === 'number') {
-      return new Date(timestamp);
-    }
-
-    return new Date();
+function traduzir(erro: unknown): unknown {
+  if (erro instanceof SalaError || !(erro instanceof FirebaseError)) return erro;
+  switch (erro.code) {
+    case 'permission-denied':
+      return new OperacaoInvalidaError('A sala mudou enquanto você fazia isso. Confira a tela e tente de novo.', {
+        cause: erro,
+      });
+    case 'unavailable':
+    case 'deadline-exceeded':
+      return new OperacaoInvalidaError('Sem resposta do servidor. Confira sua conexão e tente de novo.', {
+        cause: erro,
+      });
+    default:
+      return erro;
   }
 }

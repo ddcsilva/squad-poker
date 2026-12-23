@@ -1,49 +1,30 @@
-/**
- * Classe base para erros relacionados a salas
- */
+/** Erro com mensagem pronta para mostrar à pessoa. */
 export class SalaError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'SalaError';
-  }
+  override name = 'SalaError';
 }
 
-/**
- * Erro para representar uma sala não encontrada
- */
 export class SalaNaoEncontradaError extends SalaError {
-  constructor(salaId?: string) {
-    super(`Sala ${salaId ? `'${salaId}' ` : ''}não encontrada`);
-    this.name = 'SalaNaoEncontradaError';
-  }
-}
+  override name = 'SalaNaoEncontradaError';
 
-/**
- * Erro para representar um jogador não encontrado na sala
- */
-export class JogadorNaoEncontradoError extends SalaError {
-  constructor(jogadorId?: string) {
-    super(`Jogador ${jogadorId ? `'${jogadorId}' ` : ''}não encontrado na sala`);
-    this.name = 'JogadorNaoEncontradoError';
-  }
-}
-
-/**
- * Erro para representar uma sala encerrada
- */
-export class SalaEncerradaError extends SalaError {
   constructor() {
-    super('Esta sala já foi encerrada');
-    this.name = 'SalaEncerradaError';
+    super('Nenhuma sala com esse código. Confira o código ou peça um novo convite.');
   }
 }
 
-/**
- * Erro para representar uma operação inválida
- */
-export class OperacaoInvalidaError extends SalaError {
-  constructor(message: string) {
-    super(message);
-    this.name = 'OperacaoInvalidaError';
+export class SalaEncerradaError extends SalaError {
+  override name = 'SalaEncerradaError';
+
+  constructor() {
+    super('Esta sala já foi encerrada pelo moderador.');
   }
+}
+
+export class OperacaoInvalidaError extends SalaError {
+  override name = 'OperacaoInvalidaError';
+}
+
+const MENSAGEM_PADRAO = 'Algo deu errado. Tente de novo.';
+
+export function mensagemDoErro(erro: unknown): string {
+  return erro instanceof SalaError ? erro.message : MENSAGEM_PADRAO;
 }

@@ -1,33 +1,48 @@
-import { Usuario } from './usuario.model';
+export type TipoParticipacao = 'participante' | 'espectador';
 
-/**
- * Interface para representar uma sala de votação
- */
+export type StatusSala = 'votando' | 'revelada' | 'encerrada';
+
 export interface Sala {
-  id: string;
-  nomeDono: string;
-  descricaoVotacao: string;
-  jogadores: Usuario[];
-  status: 'aguardando' | 'encerrada';
-  votosRevelados: boolean;
-  rodadaAtual: number;
-  historicoRodadas: HistoricoRodada[];
-  criadaEm: Date;
+  codigo: string;
+  donoId: string;
+  descricao: string;
+  status: StatusSala;
+  rodada: number;
+  /** Aumenta a cada nova rodada ou nova votação. Um voto só vale no ciclo em que foi dado. */
+  ciclo: number;
+  /** Pontuação escolhida pelo moderador. Vazia enquanto vale a sugerida pelos votos. */
+  pontuacaoFinal: string;
 }
 
-/**
- * Interface para representar uma rodada de votação
- */
-export interface HistoricoRodada {
+export interface Participante {
+  id: string;
+  nome: string;
+  cor: string;
+  tipo: TipoParticipacao;
+  /** Último ciclo em que a pessoa votou. Mostra quem já votou sem expor o voto. */
+  cicloVotado: number;
+  entrouEm: Date;
+}
+
+export interface VotoDaRodada {
+  participanteId: string;
+  nome: string;
+  cor: string;
+  valor: string;
+}
+
+/** Rodada concluída, guardada no histórico. */
+export interface Rodada {
   numero: number;
   descricao: string;
   pontuacaoFinal: string;
-  votos: {
-    [jogadorId: string]: {
-      valor: string;
-      nome: string;
-      cor: string;
-    };
-  };
-  timestamp: Date;
+  votos: VotoDaRodada[];
+  encerradaEm: Date;
+}
+
+/** Quem está entrando em uma sala. */
+export interface Identificacao {
+  id: string;
+  nome: string;
+  tipo: TipoParticipacao;
 }

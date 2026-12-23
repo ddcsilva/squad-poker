@@ -1,4 +1,4 @@
-import { HistoricoRodada } from '@domain/sala/sala.model';
+import { Rodada } from '@domain/sala/sala.model';
 
 const LARGURA = 640;
 const MARGEM = 32;
@@ -16,8 +16,8 @@ const COR = {
 };
 
 /** Desenha o resultado de uma rodada em um canvas pronto para virar PNG. */
-export function desenharRodada(rodada: HistoricoRodada, codigoSala: string): HTMLCanvasElement {
-  const votos = Object.values(rodada.votos);
+export function desenharRodada(rodada: Rodada, codigoSala: string): HTMLCanvasElement {
+  const { votos } = rodada;
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d')!;
 
@@ -44,7 +44,7 @@ export function desenharRodada(rodada: HistoricoRodada, codigoSala: string): HTM
   ctx.fillRect(0, 0, LARGURA, 80);
   escrever(ctx, '♠ Squad Poker', MARGEM, 34, { cor: COR.marca, fonte: `700 24px ${FONTE}` });
   escrever(ctx, `Sala ${codigoSala}`, MARGEM, 60, { cor: COR.textoSuave, fonte: `400 13px ${FONTE}` });
-  escrever(ctx, formatarDataHora(rodada.timestamp), LARGURA - MARGEM, 60, {
+  escrever(ctx, formatarDataHora(rodada.encerradaEm), LARGURA - MARGEM, 60, {
     cor: COR.textoSuave,
     fonte: `400 13px ${FONTE}`,
     alinhamento: 'right',

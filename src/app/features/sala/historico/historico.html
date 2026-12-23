@@ -2,7 +2,7 @@
   <!-- Visão de lista: Lista todas as rodadas (visível quando não há rodada selecionada) -->
   @if (!rodadaSelecionada()) {
     <app-lista-rodadas
-      [historicoRodadas]="historicoRodadas()"
+      [rodadas]="rodadas()"
       [exportandoPDF]="exportandoPDF()"
       (selecionarRodada)="selecionarRodada.emit($event)"
       (exportarHistorico)="exportarHistoricoCompleto()">
@@ -13,7 +13,7 @@
   @if (rodadaSelecionada(); as rodada) {
     <app-detalhe-rodada
       [rodada]="rodada"
-      [nomeDono]="nomeDono()"
+      [donoId]="donoId()"
       [exportandoPNG]="exportandoPNG()"
       (voltar)="voltarParaLista.emit()"
       (exportar)="aoExportarRodada()">

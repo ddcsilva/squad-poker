@@ -1,9 +1,9 @@
-import { Component, inject, input, output, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, inject, input, output, ChangeDetectionStrategy } from '@angular/core';
 import { NgClass } from '@angular/common';
-import { Usuario } from '@domain/sala/usuario.model';
+import { Apuracao } from '@domain/sala/votacao';
+import { ParticipanteNaSala } from '../sala-store';
 import { SafeHtml } from '@angular/platform-browser';
 import { Icones } from '@shared/ui/icone/icones';
-import { VotoValidators } from '@domain/sala/validacao-voto';
 
 @Component({
     selector: 'app-resultado-votacao',
@@ -14,15 +14,18 @@ import { VotoValidators } from '@domain/sala/validacao-voto';
 export class ResultadoVotacao {
   private iconesService = inject(Icones);
 
-  readonly jogadores = input<Usuario[]>([]);
-  readonly nomeDono = input<string>('');
+  readonly participantes = input<ParticipanteNaSala[]>([]);
   readonly ehModerador = input<boolean>(false);
   readonly pontuacaoFinal = input<string>('');
-  readonly temEmpate = input<boolean>(false);
-  readonly valorMaisVotado = input<string>('-');
-  readonly contagemMaisVotado = input<number>(0);
-  readonly totalVotosValidos = input<number>(0);
-  readonly valoresEmpatados = input<string[]>([]);
+  readonly apuracao = input.required<Apuracao>();
+
+  readonly temEmpate = computed(() => this.apuracao().maisVotadas.length > 1);
+  readonly valoresEmpatados = computed(() => this.apuracao().maisVotadas);
+  readonly valorMaisVotado = computed(() => this.apuracao().maisVotadas[0] ?? '-');
+  readonly totalVotosValidos = computed(() => this.apuracao().total);
+  readonly contagemMaisVotado = computed(
+    () => this.apuracao().distribuicao.find(({ carta }) => carta === this.valorMaisVotado())?.votos ?? 0
+  );
 
   readonly pontuacaoFinalMudou = output<string>();
 
@@ -30,7 +33,7 @@ export class ResultadoVotacao {
     return this.iconesService.iconeCoroa;
   }
 
-  trackById(index: number, jogador: Usuario): string {
+  trackById(index: number, jogador: ParticipanteNaSala): string {
     return jogador.id;
   }
 
@@ -45,7 +48,7 @@ export class ResultadoVotacao {
     return 'bg-green-50 border-green-100';
   }
 
-  obterClasseCartaVotada(jogador: Usuario): object {
+  obterClasseCartaVotada(jogador: ParticipanteNaSala): object {
     if (!jogador.voto) return {};
 
     return {
@@ -64,17 +67,6 @@ export class ResultadoVotacao {
   }
 
   aoPontuacaoFinalMudada(event: Event): void {
-    // 1. Obter o valor do input
-    const input = event.target as HTMLInputElement;
-
-    // 2. Validar o valor
-    const resultadoValidacao = VotoValidators.validarPontuacaoFinal(input.value);
-
-    // 3. Emitir o valor se for válido
-    if (resultadoValidacao.valido) {
-      this.pontuacaoFinalMudou.emit(resultadoValidacao.valorSanitizado || '');
-    } else {
-      console.warn('Pontuação inválida:', resultadoValidacao.erro);
-    }
+    this.pontuacaoFinalMudou.emit((event.target as HTMLInputElement).value);
   }
 }

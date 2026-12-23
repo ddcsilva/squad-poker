@@ -2,7 +2,7 @@
   <!-- Cabeçalho do histórico -->
   <div class="flex justify-between items-center mb-4">
     <h3 class="text-lg font-medium text-gray-800">Histórico de Rodadas</h3>
-    @if (historicoRodadas().length > 0) {
+    @if (rodadas().length > 0) {
       <button
         (click)="exportarHistorico.emit()"
         class="text-sm bg-poker-blue text-white px-3 py-1.5 rounded-md flex items-center"
@@ -20,14 +20,14 @@
 
   <!-- Lista de rodadas em grid -->
   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-    @for (rodada of historicoRodadas(); track trackByRodadaNumero($index, rodada)) {
+    @for (rodada of rodadas(); track trackByRodadaNumero($index, rodada)) {
       <div
         class="bg-white p-4 rounded-lg border border-gray-200 hover:border-poker-blue hover:shadow-md cursor-pointer transition-all"
         (click)="selecionarRodada.emit(rodada)">
         <!-- Cabeçalho da rodada -->
         <div class="flex justify-between items-center mb-2">
           <span class="font-medium text-poker-blue">Rodada {{ rodada.numero }}</span>
-          <span class="text-xs text-gray-500">{{ rodada.timestamp | date : 'dd/MM/yyyy HH:mm' }}</span>
+          <span class="text-xs text-gray-500">{{ rodada.encerradaEm | date : 'dd/MM/yyyy HH:mm' }}</span>
         </div>
         <!-- Detalhes da rodada -->
         <p class="text-sm text-gray-700 mb-2 line-clamp-1">{{ rodada.descricao }}</p>
@@ -42,7 +42,7 @@
     }
 
     <!-- Mensagem quando não há histórico -->
-    @if (historicoRodadas().length === 0) {
+    @if (rodadas().length === 0) {
       <div
         class="col-span-full text-center py-12 text-gray-500 border-2 border-dashed border-gray-300 rounded-lg">
         <p>Nenhuma rodada no histórico.</p>

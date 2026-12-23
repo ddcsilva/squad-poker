@@ -1,6 +1,6 @@
 import { Component, inject, signal, input, output, ChangeDetectionStrategy } from '@angular/core';
 
-import { HistoricoRodada } from '@domain/sala/sala.model';
+import { Rodada } from '@domain/sala/sala.model';
 import { Exportacao } from './exportacao/exportacao';
 import { ListaRodadas } from './lista/lista-rodadas';
 import { DetalheRodada } from './detalhe/detalhe-rodada';
@@ -12,12 +12,12 @@ import { DetalheRodada } from './detalhe/detalhe-rodada';
     templateUrl: './historico.html'
 })
 export class Historico {
-  readonly historicoRodadas = input<HistoricoRodada[]>([]);
-  readonly nomeDono = input<string>('');
-  readonly rodadaSelecionada = input<HistoricoRodada | null>(null);
+  readonly rodadas = input<Rodada[]>([]);
+  readonly donoId = input<string>('');
+  readonly rodadaSelecionada = input<Rodada>();
   readonly codigoSala = input<string>('');
 
-  readonly selecionarRodada = output<HistoricoRodada>();
+  readonly selecionarRodada = output<Rodada>();
   readonly voltarParaLista = output<void>();
 
   // Estados para controle de exportação
@@ -41,13 +41,13 @@ export class Historico {
   }
 
   async exportarHistoricoCompleto(): Promise<void> {
-    const historicoRodadas = this.historicoRodadas();
-    if (historicoRodadas.length === 0) return;
+    const rodadas = this.rodadas();
+    if (rodadas.length === 0) return;
 
     try {
       this.exportandoPDF.set(true);
 
-      await this.exportacaoService.exportarHistoricoParaPDF(historicoRodadas, this.nomeDono());
+      await this.exportacaoService.exportarHistoricoParaPDF(rodadas, this.donoId());
     } catch (error) {
       console.error('Erro ao exportar historico completo:', error);
     } finally {

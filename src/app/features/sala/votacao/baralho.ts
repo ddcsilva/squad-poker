@@ -10,9 +10,8 @@ import { CartaPoker } from '@shared/ui/carta-poker/carta-poker';
 })
 export class Baralho {
   readonly cartasDisponiveis = input<string[]>([]);
-  readonly valorSelecionado = input<string | null>(null);
+  readonly valorSelecionado = input<string>();
   readonly tipoUsuario = input<'participante' | 'espectador'>('participante');
-  readonly votacaoEncerrada = input<boolean>(false);
   readonly participantesQueVotaram = input<number>(0);
   readonly totalParticipantes = input<number>(0);
 
@@ -23,17 +22,13 @@ export class Baralho {
   }
 
   aoSelecionarCarta(valor: string): void {
-    if (this.ehVotacaoAtiva() && this.ehParticipante()) {
+    if (this.ehParticipante()) {
       this.selecionarCarta.emit(valor);
     }
   }
 
   ehParticipante(): boolean {
     return this.tipoUsuario() === 'participante';
-  }
-
-  ehVotacaoAtiva(): boolean {
-    return !this.votacaoEncerrada();
   }
 
   calcularPorcentagemVotacao(): number {
@@ -57,7 +52,7 @@ export class Baralho {
     const faltam = this.totalParticipantes() - this.participantesQueVotaram();
 
     if (porcentagem === 100) return 'Todos votaram! Pronto para revelar.';
-    if (porcentagem >= 75) return `Apenas ${faltam} participante${faltam !== 1 ? 's' : ''} ainda não votou.`;
+    if (porcentagem >= 75) return `Apenas ${faltam} participante${faltam !== 1 ? 's' : ''} ainda não ${faltam === 1 ? 'votou' : 'votaram'}.`;
     if (porcentagem >= 50) return 'Metade dos participantes já votou.';
     if (porcentagem > 0) return 'Votação em andamento...';
     return 'Aguardando votos dos participantes.';
