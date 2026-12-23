@@ -37,10 +37,14 @@ test('voltar à sala retoma o lugar, sem duplicar a pessoa', async ({ pessoa }) 
 test('quem é removido entende o que houve e pode voltar', async ({ pessoa }) => {
   const [ana, bruno] = await Promise.all([pessoa('Ana'), pessoa('Bruno')]);
   await bruno.entrar(await ana.criarSala());
+  await bruno.clicar('Sair');
+  await expect(bruno.dialogo).toBeVisible();
 
   await ana.clicar('Remover Bruno');
   await ana.clicar('Remover', ana.dialogo);
   await expect(bruno.page.getByText('O moderador removeu você da sala.')).toBeVisible();
+  // A pergunta que estava aberta não acompanha Bruno até a página inicial.
+  await expect(bruno.dialogo).toBeHidden();
   await expect(ana.participantes).toHaveCount(1);
 
   await bruno.clicar('Entrar na sala');

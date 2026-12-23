@@ -1,4 +1,7 @@
 import { Component, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationStart, Router } from '@angular/router';
+import { filter } from 'rxjs';
 import { Botao } from '../botao/botao';
 import { Confirmacoes } from './confirmacoes';
 import { Dialogo } from './dialogo';
@@ -22,4 +25,14 @@ import { Dialogo } from './dialogo';
 })
 export class Confirmacao {
   protected readonly confirmacoes = inject(Confirmacoes);
+
+  constructor() {
+    // A pergunta é sobre a página em que foi feita: sair dela conta como um "não".
+    inject(Router)
+      .events.pipe(
+        filter(evento => evento instanceof NavigationStart),
+        takeUntilDestroyed()
+      )
+      .subscribe(() => this.confirmacoes.responder(false));
+  }
 }
