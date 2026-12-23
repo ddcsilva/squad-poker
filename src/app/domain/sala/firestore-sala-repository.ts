@@ -16,6 +16,7 @@ import {
   serverTimestamp,
   Timestamp,
   Transaction,
+  waitForPendingWrites,
   writeBatch,
 } from 'firebase/firestore';
 import { map, Observable } from 'rxjs';
@@ -23,6 +24,8 @@ import { escolherCor } from './cores';
 import { OperacaoInvalidaError, SalaEncerradaError, SalaNaoEncontradaError } from './sala-errors';
 import type { ResultadoDaRodada, SalaRepository } from './sala-repository';
 import { Identificacao, Participante, Rodada, Sala, VotoDaRodada } from './sala.model';
+
+const LIMITE_ESPERA_VOTO_MS = 5000;
 
 /**
  * Cada pessoa grava só os próprios documentos, então votos simultâneos não se sobrescrevem.
@@ -172,16 +175,26 @@ export class FirestoreSalaRepository implements SalaRepository {
     );
   }
 
-  private alterar(
+  private async alterar(
     codigo: string,
     acao: (transacao: Transaction, ref: DocumentReference, sala: Sala) => Promise<void>
   ): Promise<void> {
     const ref = this.refSala(codigo);
+    await this.enviarVotoPendente();
     return runTransaction(this.firestore, async transacao => {
       const sala = lerSala(await transacao.get(ref));
       if (sala.status === 'encerrada') throw new SalaEncerradaError();
       await acao(transacao, ref, sala);
     });
+  }
+
+  /**
+   * O voto segue por outra conexão e pode chegar depois da transação. Sem esta espera, quem vota e revela em
+   * seguida perde o próprio voto. Ela tem limite porque, se o servidor não responde, é a transação que avisa.
+   */
+  private enviarVotoPendente(): Promise<void> {
+    const limite = new Promise<void>(resolver => setTimeout(resolver, LIMITE_ESPERA_VOTO_MS));
+    return Promise.race([waitForPendingWrites(this.firestore), limite]);
   }
 
   /** Parte da sala lida na transação: a da tela pode não ter ainda a última pontuação escolhida. */

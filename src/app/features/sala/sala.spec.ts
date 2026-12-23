@@ -54,7 +54,7 @@ describe('Sala', () => {
     const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     const { tela } = await abrirApp('bruno', `/sala/${CODIGO}`, repositorio);
     await tela.clicar('8');
-    expect(tela.texto).toContain('Seu voto: 8. Será enviado quando a internet voltar.');
+    expect(tela.texto).toContain('Seu voto: 8. Será enviado quando a internet voltar. Não feche a página.');
 
     online.mockRestore();
     window.dispatchEvent(new Event('online'));

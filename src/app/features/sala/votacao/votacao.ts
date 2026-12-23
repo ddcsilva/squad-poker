@@ -54,7 +54,7 @@ export class Votacao {
     if (this.store.eu()?.tipo !== 'participante') return 'Você acompanha como espectador';
     const voto = this.store.meuVoto();
     if (!voto) return 'Escolha uma carta';
-    const envio = this.conexao.online() ? '' : '. Será enviado quando a internet voltar.';
+    const envio = this.conexao.online() ? '' : '. Será enviado quando a internet voltar. Não feche a página.';
     return `Seu voto: ${cartaPorExtenso(voto)}${envio}`;
   });
 

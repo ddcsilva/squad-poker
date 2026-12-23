@@ -1,4 +1,5 @@
 import { Page } from '@playwright/test';
+import { setTimeout } from 'node:timers/promises';
 import { expect, test } from './pessoas';
 
 const DOCUMENTOS = 'http://127.0.0.1:8080/v1/projects/demo-squad-poker/databases/(default)/documents';
@@ -51,6 +52,22 @@ test('quem usa o nome do criador não vira moderador', async ({ pessoa }) => {
   await expect(ana.controles).toBeVisible();
   await expect(outraAna.controles).toBeHidden();
   await expect(outraAna.page.getByRole('button', { name: /^Remover/ })).toHaveCount(0);
+});
+
+test('quem vota e revela em seguida não perde o próprio voto', async ({ pessoa }) => {
+  // Sem service worker, para o Playwright alcançar o canal por onde os votos são enviados.
+  const [ana, elisa] = await Promise.all([pessoa('Ana', { serviceWorkers: 'block' }), pessoa('Elisa')]);
+  await elisa.entrar(await ana.criarSala(), 'Espectador');
+  await ana.page.route(/Firestore\/Write\/channel/, async rota => {
+    await setTimeout(300);
+    await rota.continue();
+  });
+
+  await ana.votar('5');
+  await ana.clicar('Revelar votos');
+  // A tela de Ana mostraria o voto mesmo antes de ele ser aceito.
+  await expect(elisa.page.getByText('Só uma pessoa votou, e escolheu 5.', { exact: true })).toBeVisible();
+  await ana.page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
 test('revelar com votos faltando pede confirmação e diz quem falta', async ({ pessoa }) => {
