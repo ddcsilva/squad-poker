@@ -12,8 +12,9 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "test:regras": "firebase emulators:exec --only firestore --project demo-squad-poker \"vitest run --config testes/regras/vitest.config.mts\"",
+    "e2e": "ng build --configuration production,emuladores && firebase emulators:exec --only auth,firestore,hosting --project demo-squad-poker \"playwright test\"",
     "deploy:regras": "firebase deploy --only firestore:rules --project squad-poker",
-    "lint": "eslint .",
+    "lint": "eslint . && tsc -p testes/tsconfig.json",
     "format": "prettier --write ."
   },
   "dependencies": {
@@ -40,6 +41,7 @@
     "@firebase/rules-unit-testing": "^6.0.0",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^24.19.5",
     "angular-eslint": "^22.9.0",
     "eslint": "^10.17.0",
     "firebase-tools": "^16.0.1",

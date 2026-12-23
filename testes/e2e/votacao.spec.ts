@@ -1,0 +1,113 @@
+import { Page } from '@playwright/test';
+import { expect, test } from './pessoas';
+
+const DOCUMENTOS = 'http://127.0.0.1:8080/v1/projects/demo-squad-poker/databases/(default)/documents';
+
+test('todos os votos dados ao mesmo tempo são contados', async ({ pessoa }) => {
+  const time = await Promise.all(['Ana', 'Bruno', 'Carla', 'Davi'].map(nome => pessoa(nome)));
+  const [ana, ...convidados] = time;
+  const codigo = await ana.criarSala();
+  await Promise.all(convidados.map(convidado => convidado.entrar(codigo)));
+
+  const votacoes = [
+    { cartas: ['5', '5', '5', '8'], resumo: 'A carta mais votada foi 5, com 3 de 4 votos.' },
+    { cartas: ['13', '13', '13', '13'], resumo: 'Consenso: as 4 pessoas escolheram 13.' },
+    { cartas: ['1', '2', '3', '21'], resumo: 'Empate entre 1, 2, 3 e 21. Vale conversar e votar de novo.' },
+  ];
+  for (const { cartas, resumo } of votacoes) {
+    await Promise.all(time.map(({ page }) => expect(page.getByText('0 de 4 votaram', { exact: true })).toBeVisible()));
+    await Promise.all(time.map((participante, i) => participante.votar(cartas[i])));
+    await expect(ana.page.getByText('Todos votaram', { exact: true })).toBeVisible();
+
+    await ana.clicar('Revelar votos');
+    await Promise.all(time.map(({ page }) => expect(page.getByText(resumo, { exact: true })).toBeVisible()));
+    await ana.clicar('Votar de novo');
+  }
+});
+
+test('ninguém lê o voto dos outros antes da revelação', async ({ pessoa, request }) => {
+  const [ana, bruno] = await Promise.all([pessoa('Ana'), pessoa('Bruno')]);
+  const codigo = await ana.criarSala();
+  await bruno.entrar(codigo);
+  await ana.votar('13');
+  await expect(bruno.page.getByText('1 de 2 votaram', { exact: true })).toBeVisible();
+
+  // Direto na API do Firestore, com a credencial de Bruno: é o que daria para tentar pelo DevTools.
+  const headers = { Authorization: `Bearer ${await lerCredencial(bruno.page)}` };
+  const lerVotos = () => request.get(`${DOCUMENTOS}/salas/${codigo}/votacoes/1/votos`, { headers });
+  expect((await lerVotos()).status()).toBe(403);
+
+  await ana.clicar('Revelar votos');
+  await ana.clicar('Revelar votos', ana.dialogo);
+  await expect(bruno.page.getByText('Só uma pessoa votou, e escolheu 13.', { exact: true })).toBeVisible();
+  expect(await (await lerVotos()).json()).toMatchObject({ documents: [{ fields: { valor: { stringValue: '13' } } }] });
+});
+
+test('quem usa o nome do criador não vira moderador', async ({ pessoa }) => {
+  const [ana, outraAna] = await Promise.all([pessoa('Ana'), pessoa('Ana')]);
+  await outraAna.entrar(await ana.criarSala());
+
+  await expect(ana.participantes).toHaveCount(2);
+  await expect(ana.controles).toBeVisible();
+  await expect(outraAna.controles).toBeHidden();
+  await expect(outraAna.page.getByRole('button', { name: /^Remover/ })).toHaveCount(0);
+});
+
+test('revelar com votos faltando pede confirmação e diz quem falta', async ({ pessoa }) => {
+  const [ana, bruno, elisa] = await Promise.all([pessoa('Ana'), pessoa('Bruno'), pessoa('Elisa')]);
+  const codigo = await ana.criarSala();
+  await Promise.all([bruno.entrar(codigo), elisa.entrar(codigo, 'Espectador')]);
+  await expect(elisa.page.getByText('Você acompanha como espectador')).toBeVisible();
+  await ana.votar('5');
+
+  await ana.clicar('Revelar votos');
+  await expect(ana.dialogo).toContainText('Bruno ainda não votou.');
+  await ana.clicar('Cancelar', ana.dialogo);
+  await expect(bruno.page.getByText('1 de 2 votaram', { exact: true })).toBeVisible();
+
+  await ana.clicar('Revelar votos');
+  await ana.clicar('Revelar votos', ana.dialogo);
+  await expect(elisa.page.getByText('Só uma pessoa votou, e escolheu 5.', { exact: true })).toBeVisible();
+});
+
+test('a pontuação do moderador vale para todos e vai ao histórico', async ({ pessoa }) => {
+  const [ana, bruno] = await Promise.all([pessoa('Ana'), pessoa('Bruno')]);
+  await bruno.entrar(await ana.criarSala());
+  await Promise.all([ana.votar('5'), bruno.votar('8')]);
+  await expect(ana.page.getByText('Todos votaram', { exact: true })).toBeVisible();
+  await ana.clicar('Revelar votos');
+
+  await ana.pontuacao.fill('muito');
+  await ana.pontuacao.press('Enter');
+  await expect(ana.page.getByRole('alert')).toHaveText('Use um número de 0 a 100 ou uma carta.');
+
+  // Sem Enter: o clique no botão é que tira o foco do campo, e não pode se perder.
+  await ana.pontuacao.fill('6.5');
+  await ana.clicar('Nova rodada');
+  await expect(bruno.page.getByText('6,5', { exact: true })).toBeVisible();
+  await ana.page.getByLabel('O que o time vai estimar agora?').fill('Recuperar senha');
+  await ana.page.keyboard.press('Enter');
+
+  await expect(bruno.page.getByRole('heading', { name: 'Rodada 2' })).toBeVisible();
+  await expect(bruno.page.getByRole('heading', { name: 'Recuperar senha' })).toBeVisible();
+  await expect(bruno.page.getByText('0 de 2 votaram', { exact: true })).toBeVisible();
+  await bruno.abrirPagina('Histórico');
+  await expect(bruno.page.getByRole('link', { name: /Login com Google/ })).toContainText('6,5');
+});
+
+/** O token de acesso que o Firebase guarda no navegador da pessoa. */
+function lerCredencial(page: Page): Promise<string> {
+  return page.evaluate(
+    () =>
+      new Promise<string>((resolve, reject) => {
+        const abertura = indexedDB.open('firebaseLocalStorageDb');
+        abertura.onerror = () => reject(abertura.error);
+        abertura.onsuccess = () => {
+          const loja = abertura.result.transaction('firebaseLocalStorage').objectStore('firebaseLocalStorage');
+          const leitura = loja.getAll();
+          leitura.onerror = () => reject(leitura.error);
+          leitura.onsuccess = () => resolve(leitura.result[0].value.stsTokenManager.accessToken);
+        };
+      })
+  );
+}
