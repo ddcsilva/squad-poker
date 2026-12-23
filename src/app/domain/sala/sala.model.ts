@@ -2,6 +2,11 @@ export type TipoParticipacao = 'participante' | 'espectador';
 
 export type StatusSala = 'votando' | 'revelada' | 'encerrada';
 
+export interface AjustePontuacao {
+  sugestaoOriginal: string;
+  justificativa: string;
+}
+
 export interface Sala {
   codigo: string;
   donoId: string;
@@ -12,6 +17,7 @@ export interface Sala {
   ciclo: number;
   /** Pontuação escolhida pelo moderador. Vazia enquanto vale a sugerida pelos votos. */
   pontuacaoFinal: string;
+  ajustePontuacao?: AjustePontuacao;
 }
 
 export interface Participante {
@@ -36,6 +42,7 @@ export interface Rodada {
   numero: number;
   descricao: string;
   pontuacaoFinal: string;
+  ajustePontuacao?: AjustePontuacao;
   votos: VotoDaRodada[];
   encerradaEm: Date;
 }

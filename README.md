@@ -17,11 +17,17 @@ Use em <https://squad-poker.web.app>.
 - Votar em tempo real com uma das nove cartas ou acompanhar como espectador.
 - No celular, abrir o painel de pessoas para ver quem já votou e recolhê-lo para voltar ao baralho.
 - Revelar os votos quando o moderador decidir. Até lá, ninguém vê a carta dos outros.
-- Definir a pontuação final a partir da sugestão calculada com os votos, com destaque para consenso.
+- Conferir a sugestão da votação e ajustar a pontuação final sem alterar os votos.
 - Consultar as rodadas concluídas (com total de pontos da sessão) e exportá-las em PDF ou imagem.
 - Instalar o app no celular ou no computador e escolher entre tema claro e escuro.
 
 O baralho segue o desenho da marca [Cartas em conversa](public/marca.svg). Escolha **1, 2, 3, 5, 8, 13 ou 21** para estimar o esforço, **?** se ainda não souber estimar ou **☕** para pedir uma pausa.
+
+### Ajustar a pontuação
+
+Depois de revelar os votos, o moderador pode tocar no lápis da carta final, escolher uma carta ou digitar um número de 0 a 100 com até duas casas decimais. Números fora do baralho geram um aviso e podem ser salvos. A alteração só entra em vigor ao selecionar **Salvar**.
+
+A justificativa é opcional e aceita até 200 caracteres. Quem tem o link da sala pode vê-la na rodada e no detalhe do histórico. Ela também aparece na imagem e no PDF exportados. Para remover o ajuste e a justificativa, use **Restaurar sugestão** e salve. Em caso de empate ou sem sugestão numérica, a pontuação volta a ficar em branco.
 
 ## 🚀 Como rodar
 
@@ -143,10 +149,9 @@ Note que a licença Commons Clause impede o uso comercial sem autorização.
 
 ## 📬 Contato
 
-Danilo Silva
+[Danilo Silva](https://www.linkedin.com/in/ddcsilva/)
 
 - 📧 Email: [danilo.silva@msn.com](mailto:danilo.silva@msn.com)
-- 💼 [LinkedIn](https://www.linkedin.com/in/ddcsilva/)
 - 🌐 [GitHub](https://github.com/ddcsilva)
 
 Link do Projeto: [https://github.com/ddcsilva/squad-poker](https://github.com/ddcsilva/squad-poker)

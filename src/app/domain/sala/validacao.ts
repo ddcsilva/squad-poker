@@ -6,6 +6,7 @@ export const LIMITES = {
   nome: { minimo: 2, maximo: 50 },
   descricao: { minimo: 3, maximo: 200 },
   pontuacao: 100,
+  justificativa: 200,
 } as const;
 
 /** Tira espaços das pontas e repetidos. O Angular já escapa o texto ao exibir, então nada mais é removido. */

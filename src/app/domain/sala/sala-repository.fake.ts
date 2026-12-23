@@ -1,4 +1,5 @@
 import { filter, map, Observable, startWith, Subject } from 'rxjs';
+import { conferirEdicao, EdicaoPontuacao } from './pontuacao';
 import { CORES } from './cores';
 import { SalaEncerradaError, SalaNaoEncontradaError } from './sala-errors';
 import type { ResultadoDaRodada, SalaRepository } from './sala-repository';
@@ -91,12 +92,16 @@ export class SalaRepositoryFake implements SalaRepository {
 
   async votarDeNovo(codigo: string): Promise<void> {
     this.alterar(codigo, ({ sala }) =>
-      Object.assign(sala, { status: 'votando', ciclo: sala.ciclo + 1, pontuacaoFinal: '' })
+      Object.assign(sala, { status: 'votando', ciclo: sala.ciclo + 1, pontuacaoFinal: '', ajustePontuacao: undefined })
     );
   }
 
-  async definirPontuacao(codigo: string, pontuacaoFinal: string): Promise<void> {
-    this.alterar(codigo, ({ sala }) => (sala.pontuacaoFinal = pontuacaoFinal));
+  async definirPontuacao(codigo: string, edicao: EdicaoPontuacao): Promise<void> {
+    this.alterar(codigo, ({ sala }) => {
+      conferirEdicao(sala, edicao.anterior);
+      sala.pontuacaoFinal = edicao.pontuacaoFinal;
+      sala.ajustePontuacao = edicao.ajustePontuacao;
+    });
   }
 
   async iniciarRodada(codigo: string, descricao: string, resultado: ResultadoDaRodada): Promise<void> {
@@ -108,6 +113,7 @@ export class SalaRepositoryFake implements SalaRepository {
         rodada: sala.rodada + 1,
         ciclo: sala.ciclo + 1,
         pontuacaoFinal: '',
+        ajustePontuacao: undefined,
       });
     });
   }
@@ -148,6 +154,16 @@ export class SalaRepositoryFake implements SalaRepository {
   }
 }
 
-function arquivar({ rodada, descricao, pontuacaoFinal }: Sala, { votos, sugestao }: ResultadoDaRodada): Rodada {
-  return { numero: rodada, descricao, pontuacaoFinal: pontuacaoFinal || sugestao, votos, encerradaEm: new Date() };
+function arquivar(
+  { rodada, descricao, pontuacaoFinal, ajustePontuacao }: Sala,
+  { votos, sugestao }: ResultadoDaRodada
+): Rodada {
+  return {
+    numero: rodada,
+    descricao,
+    pontuacaoFinal: pontuacaoFinal || sugestao,
+    ajustePontuacao,
+    votos,
+    encerradaEm: new Date(),
+  };
 }

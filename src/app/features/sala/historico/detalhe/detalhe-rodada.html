@@ -25,10 +25,10 @@
     </div>
   } @else if (rodada(); as rodada) {
     <h2 id="titulo-detalhe" class="mt-4 text-lg font-medium wrap-anywhere">{{ rodada.descricao }}</h2>
-    <p class="mb-6 text-texto-suave tabular-nums">
+    <p class="mb-4 text-texto-suave tabular-nums sm:mb-6">
       Rodada {{ rodada.numero }}, {{ rodada.encerradaEm | date: "dd/MM/yyyy 'às' HH:mm" }}
     </p>
-    <app-resultado-votacao [votos]="rodada.votos">
+    <app-resultado-votacao [votos]="rodada.votos" [pontuacao]="rodada.pontuacaoFinal" [ajuste]="rodada.ajustePontuacao">
       <app-pontuacao-final [pontuacao]="rodada.pontuacaoFinal" />
     </app-resultado-votacao>
   } @else if (!store.rodadasCarregadas()) {

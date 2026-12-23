@@ -25,6 +25,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await ana.clicar('Revelar votos', ana.dialogo);
     await expect(page.getByText('Só uma pessoa votou', { exact: false }).last()).toBeVisible();
     await conferir(page, 'resultado do moderador');
+    await ana.pontuacao.click();
+    await ana.dialogo.getByLabel('Pontuação final').fill('7');
+    await conferir(page, 'editar pontuação');
+    await ana.clicar('Cancelar');
     await expect(bruno.page.getByText('Pontuação final')).toBeVisible();
     await conferir(bruno.page, 'resultado de participante');
 
@@ -75,7 +79,12 @@ test('dá para moderar uma rodada inteira só com o teclado', async ({ pessoa })
 
   await expect(page.getByRole('heading', { name: 'Resultado da rodada 1' })).toBeFocused();
   await levarFoco(page, ana.pontuacao);
+  await page.keyboard.press('Enter');
+  await expect(ana.dialogo.getByLabel('Pontuação final')).toBeFocused();
   await page.keyboard.type('8');
+  await levarFoco(page, botao('Salvar'));
+  await page.keyboard.press('Enter');
+  await expect(ana.pontuacao).toBeFocused();
   await levarFoco(page, botao('Nova rodada'));
   await page.keyboard.press('Enter');
   await expect(page.getByLabel('O que o time vai estimar agora?')).toBeFocused();
@@ -109,7 +118,7 @@ test('nada fica cortado em uma tela de 320 px', async ({ pessoa }) => {
   expect(await foraDaTela(ana.page)).toEqual([]);
 
   await ana.clicar('Revelar votos');
-  await expect(ana.pontuacao).toHaveValue('13');
+  await expect(ana.pontuacao).toHaveAccessibleDescription('13');
   expect(await foraDaTela(ana.page)).toEqual([]);
 });
 
@@ -194,7 +203,7 @@ test('cabe a rodada inteira no celular e no computador', async ({ pessoa }) => {
   await ana.votar('5');
   await conferirTamanhos('Votação');
   await ana.clicar('Revelar votos');
-  await expect(ana.pontuacao).toHaveValue('5');
+  await expect(ana.pontuacao).toHaveAccessibleDescription('5');
   await conferirTamanhos('Resultado');
 });
 
@@ -249,6 +258,9 @@ test('os créditos ficam no desktop e a instalação acompanha o botão de tema'
   const instalar = page.getByRole('button', { name: 'Instalar o app' });
   const tema = page.getByRole('button', { name: /Usar tema/ });
   await expect(creditos).toBeVisible();
+  const autor = page.getByRole('link', { name: 'Danilo Silva' });
+  await expect(autor).toHaveAttribute('href', 'https://www.linkedin.com/in/ddcsilva/');
+  await expect(autor).toHaveAttribute('target', '_blank');
   await page.evaluate(() => {
     const oferta = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
       prompt: async () => ({ outcome: 'dismissed' }),

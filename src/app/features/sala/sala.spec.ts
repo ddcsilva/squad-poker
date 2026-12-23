@@ -93,18 +93,17 @@ describe('Sala', () => {
   it('recusa uma pontuação inválida e aceita decimal com ponto', async () => {
     const { tela } = await abrirVotacaoRevelada();
 
+    await tela.clicar('Editar pontuação final');
     await tela.preencher('Pontuação final', 'abc');
-    expect(tela.texto).toContain('Use um número de 0 a 100 ou uma carta.');
-
-    const campo = tela.campo('Pontuação final');
-    campo.value = '1.5';
-    campo.dispatchEvent(new Event('input', { bubbles: true }));
-    await estabilizar();
+    await tela.clicar('Salvar');
+    expect(tela.texto).toContain('Use um número de 0 a 100');
+    await tela.preencher('Pontuação final', '1.5');
     expect(tela.texto).not.toContain('Use um número de 0 a 100');
-
-    campo.dispatchEvent(new Event('change', { bubbles: true }));
-    await estabilizar();
-    expect(tela.campo('Pontuação final').value).toBe('1,5');
+    expect(tela.texto).toContain('não faz parte do baralho');
+    await tela.clicar('Salvar');
+    expect(tela.botao('Editar pontuação final').getAttribute('aria-description')).toContain('1,5');
+    expect(tela.texto).toContain('Ajustada pelo moderador');
+    expect(tela.texto).toContain('Consenso do time');
   });
 
   it('exibe selo de consenso quando duas ou mais pessoas votam igual', async () => {
@@ -127,32 +126,38 @@ describe('Sala', () => {
     expect(tela.botoes('Copiar link')).toHaveLength(1);
   });
 
-  it('preserva a nova pontuação que o moderador digita enquanto a anterior é salva', async () => {
+  it('mantém o rascunho quando a gravação falha e descarta ao cancelar', async () => {
     const { tela } = await abrirVotacaoRevelada();
-    const salvar = repositorio.definirPontuacao.bind(repositorio);
-    let confirmar!: () => void;
-    const pendente = new Promise<void>(resolver => (confirmar = resolver));
-    vi.spyOn(repositorio, 'definirPontuacao').mockImplementationOnce(async (codigo, valor) => {
-      await pendente;
-      await salvar(codigo, valor);
-    });
-
-    await tela.preencher('Pontuação final', '5');
-    const campo = tela.campo('Pontuação final');
-    campo.value = '6,5';
-    campo.dispatchEvent(new Event('input', { bubbles: true }));
-    confirmar();
-    await estabilizar();
-
-    expect(campo.value).toBe('6,5');
+    await tela.clicar('Editar pontuação final');
+    await tela.clicar('5');
+    await tela.preencher('Justificativa', 'Componente pronto');
+    repositorio.proximaFalha = new Error('rede');
+    await tela.clicar('Salvar');
+    expect(tela.texto).toContain('Algo deu errado');
+    expect(tela.campo('Pontuação final').value).toBe('5');
+    expect(tela.campo('Justificativa').value).toBe('Componente pronto');
+    await tela.clicar('Cancelar');
+    expect(tela.botao('Editar pontuação final').getAttribute('aria-description')).toContain('8');
+    expect(tela.texto).not.toContain('Componente pronto');
   });
 
-  it('volta à pontuação sugerida quando o moderador apaga a dele', async () => {
+  it('restaura a sugestão somente após confirmar', async () => {
     const { tela } = await abrirVotacaoRevelada();
-    await tela.preencher('Pontuação final', '13');
+    await tela.clicar('Editar pontuação final');
+    await tela.clicar('13');
+    await tela.preencher('Justificativa', 'Escopo revisto');
+    await tela.clicar('Salvar');
+    await tela.clicar('Editar pontuação final');
     await tela.preencher('Pontuação final', '');
-
+    await tela.clicar('Salvar');
+    expect(tela.texto).toContain('Informe uma pontuação');
+    await tela.clicar('Restaurar sugestão');
     expect(tela.campo('Pontuação final').value).toBe('8');
+    expect(tela.botao('Editar pontuação final').getAttribute('aria-description')).toContain('13');
+    await tela.clicar('Salvar');
+    expect(tela.botao('Editar pontuação final').getAttribute('aria-description')).toContain('8');
+    expect(tela.texto).not.toContain('Ajustada pelo moderador');
+    expect(tela.texto).not.toContain('Escopo revisto');
   });
 
   it('inicia outra rodada e guarda a anterior no histórico', async () => {

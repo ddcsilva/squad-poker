@@ -26,12 +26,43 @@ service cloud.firestore {
         return autenticado() && sala().donoId == request.auth.uid;
       }
 
+      // O cliente normaliza os decimais para vírgula, sem zeros à direita.
+      function pontuacaoValida(valor) {
+        return valor is string && (valor in ['', '?', '☕', '100']
+          || valor.matches('(0|[1-9][0-9]?)(,[0-9]?[1-9])?'));
+      }
+
+      function ajusteValido(dados) {
+        let ajuste = dados.get('ajustePontuacao', null);
+        return !('ajustePontuacao' in dados) || (
+          ajuste is map
+          && ajuste.keys().hasOnly(['sugestaoOriginal', 'justificativa'])
+          && ajuste.sugestaoOriginal in ['', '1', '2', '3', '5', '8', '13', '21']
+          && texto(ajuste.justificativa, 0, 200)
+          && dados.pontuacaoFinal != ''
+        );
+      }
+
       function salaValida(dados) {
-        return dados.keys().toSet() ==
-            ['donoId', 'descricao', 'status', 'rodada', 'ciclo', 'pontuacaoFinal', 'criadaEm'].toSet()
+        let campos = ['donoId', 'descricao', 'status', 'rodada', 'ciclo', 'pontuacaoFinal', 'criadaEm'];
+        return dados.keys().hasAll(campos)
+          && dados.keys().hasOnly(campos.concat(['ajustePontuacao']))
           && texto(dados.descricao, 3, 200)
           && dados.status in ['votando', 'revelada', 'encerrada']
-          && texto(dados.pontuacaoFinal, 0, 6);
+          && pontuacaoValida(dados.pontuacaoFinal)
+          && ajusteValido(dados);
+      }
+
+      function edicaoValida(antes, depois) {
+        // Salas antigas podem ter uma pontuação sem metadados.
+        return !depois.diff(antes).affectedKeys().hasAny(['pontuacaoFinal', 'ajustePontuacao'])
+          || depois.status == 'votando' && depois.pontuacaoFinal == ''
+          || antes.status == 'revelada' && depois.status == 'revelada' && (
+            depois.pontuacaoFinal == '' || 'ajustePontuacao' in depois && (
+              !('ajustePontuacao' in antes)
+              || antes.ajustePontuacao.sugestaoOriginal == depois.ajustePontuacao.sugestaoOriginal
+            )
+          );
       }
 
       // Voltar a votar sempre abre um ciclo novo. Sem isso, os votos já vistos continuariam valendo.
@@ -63,7 +94,8 @@ service cloud.firestore {
       allow update: if autenticado()
         && resource.data.donoId == request.auth.uid
         && salaValida(request.resource.data)
-        && transicaoValida(resource.data, request.resource.data);
+        && transicaoValida(resource.data, request.resource.data)
+        && edicaoValida(resource.data, request.resource.data);
 
       match /participantes/{uid} {
         function participanteValido(dados) {
@@ -121,10 +153,12 @@ service cloud.firestore {
         allow create: if ehDono()
           && sala().status == 'revelada'
           && numero == string(sala().rodada)
-          && request.resource.data.keys().toSet()
-            == ['descricao', 'pontuacaoFinal', 'votos', 'encerradaEm'].toSet()
+          && request.resource.data.keys().hasOnly(['descricao', 'pontuacaoFinal', 'votos', 'encerradaEm', 'ajustePontuacao'])
           && request.resource.data.descricao == sala().descricao
-          && texto(request.resource.data.pontuacaoFinal, 0, 6)
+          && pontuacaoValida(request.resource.data.pontuacaoFinal)
+          && ajusteValido(request.resource.data)
+          && request.resource.data.get('ajustePontuacao', null) == sala().get('ajustePontuacao', null)
+          && (sala().pontuacaoFinal == '' || request.resource.data.pontuacaoFinal == sala().pontuacaoFinal)
           && request.resource.data.votos is list
           && request.resource.data.encerradaEm == request.time;
       }

@@ -22,7 +22,8 @@ let sequencia = 0;
   template: `
     <dialog
       #dialogo
-      closedby="any"
+      [attr.closedby]="bloqueado() ? 'none' : 'any'"
+      (cancel)="aoCancelar($event)"
       class="m-auto w-[min(28rem,calc(100vw-2rem))] dialogo-abre overscroll-contain rounded-xl border border-borda bg-superficie p-6 text-texto shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-[2px]"
       [attr.aria-labelledby]="tituloId"
       (close)="aoFechar(dialogo.returnValue)">
@@ -32,6 +33,7 @@ let sequencia = 0;
   `,
 })
 export class Dialogo {
+  readonly bloqueado = input(false);
   readonly titulo = input.required<string>();
   /** Emite a resposta dada a `fechar`, ou vazio quando a pessoa desistiu. */
   readonly fechou = output<string>();
@@ -46,7 +48,7 @@ export class Dialogo {
     afterNextRender(() => {
       const dialogo = this.dialogo().nativeElement;
       dialogo.showModal();
-      // Fallback de clique no backdrop para navegadores sem suporte a `closedby="any"` (como Safari antigo).
+      // Fallback para navegadores que ainda não reconhecem closedby.
       if ('closedBy' in dialogo) return;
       const elemento = dialogo as HTMLDialogElement;
       const aoClicar = (evento: MouseEvent) => this.aoClicarNoFundo(evento);
@@ -59,7 +61,12 @@ export class Dialogo {
     this.dialogo().nativeElement.close(resposta);
   }
 
+  protected aoCancelar(evento: Event): void {
+    if (this.bloqueado()) evento.preventDefault();
+  }
+
   private aoClicarNoFundo(evento: MouseEvent): void {
+    if (this.bloqueado()) return;
     const dialogo = this.dialogo().nativeElement;
     if (evento.target !== dialogo || (evento.clientX === 0 && evento.clientY === 0)) return;
 

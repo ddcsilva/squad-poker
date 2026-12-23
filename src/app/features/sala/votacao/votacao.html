@@ -99,6 +99,8 @@
           <app-resultado-votacao
             class="my-auto block py-3 sm:py-5 [@media(max-height:30rem)]:py-0"
             [detalhar]="false"
+            [pontuacao]="store.pontuacao()"
+            [ajuste]="sala.ajustePontuacao"
             [votos]="store.votosDaRodada()">
             @if (store.souDono()) {
               <app-editar-pontuacao />

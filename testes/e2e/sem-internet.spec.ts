@@ -18,6 +18,26 @@ test('o voto dado sem internet chega quando a conexão volta', async ({ pessoa }
   await expect(ana.page.getByText('1 de 2 votaram', { exact: true })).toBeVisible({ timeout: 20_000 });
 });
 
+test('o moderador pode tentar salvar o mesmo ajuste depois de reconectar', async ({ pessoa }) => {
+  const ana = await pessoa('Ana');
+  await ana.criarSala();
+  await ana.votar('13');
+  await expect(ana.page.getByText('Todos votaram', { exact: true })).toBeVisible();
+  await ana.clicar('Revelar votos');
+  await ana.pontuacao.click();
+  await ana.clicar('8', ana.dialogo);
+  await ana.dialogo.getByLabel('Justificativa').fill('Reuso do login');
+  await ana.page.context().setOffline(true);
+  await ana.clicar('Salvar');
+  await expect(ana.dialogo.getByRole('alert')).toContainText('sem internet');
+  await expect(ana.dialogo.getByLabel('Justificativa')).toHaveValue('Reuso do login');
+  await ana.page.context().setOffline(false);
+  await ana.clicar('Salvar');
+  await expect(ana.dialogo).toHaveCount(0);
+  await expect(ana.pontuacao).toHaveAccessibleDescription('8');
+  await expect(ana.page.getByText('Reuso do login')).toBeVisible();
+});
+
 test('o app abre sem internet depois da primeira visita', async ({ pessoa }) => {
   const { page } = await pessoa('Ana');
   await page.goto('/');

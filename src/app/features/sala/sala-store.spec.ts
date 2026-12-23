@@ -248,15 +248,44 @@ describe('SalaStore', () => {
     expect(bruno.pontuacao()).toBe('13');
   });
 
+  it('preserva a decisão mais recente em edições simultâneas e rejeita ciclos antigos', async () => {
+    await votarERevelar();
+    const anterior = ana.sala()!;
+    await ana.definirPontuacao('13', '  Escopo   maior ');
+    await estavel();
+    await expect(ana.definirPontuacao('8', '', anterior)).rejects.toThrow('outra aba');
+    await expect(bruno.definirPontuacao('13', 'Alteração')).rejects.toThrow();
+    expect(bruno.sala()?.ajustePontuacao).toEqual({ sugestaoOriginal: '5', justificativa: 'Escopo maior' });
+    await ana.votarDeNovo();
+    await estavel();
+    expect(ana.sala()?.ajustePontuacao).toBeUndefined();
+    await votarERevelar();
+    await expect(ana.definirPontuacao('8', '', anterior)).rejects.toThrow('votação mudou');
+  });
+
+  it('normaliza o valor e a volta à sugestão limpa a justificativa', async () => {
+    await votarERevelar();
+    await ana.definirPontuacao('6.50', 'Estimativa revisada');
+    await estavel();
+    expect(bruno.pontuacao()).toBe('6,5');
+    await ana.definirPontuacao('5,00', 'Ignorada');
+    await estavel();
+    expect(bruno.sala()?.ajustePontuacao).toBeUndefined();
+    expect(bruno.sala()?.pontuacaoFinal).toBe('');
+    expect(bruno.pontuacao()).toBe('5');
+  });
+
   it('começa a rodada seguinte limpa e guarda a anterior', async () => {
     await votarERevelar();
-    await ana.definirPontuacao('13');
+    await ana.definirPontuacao('13', 'Dependência externa');
     await estavel();
     await ana.iniciarRodada('Recuperar senha');
     await estavel();
 
     expect(bruno.sala()).toMatchObject({ rodada: 2, descricao: 'Recuperar senha', status: 'votando' });
     expect(bruno.meuVoto()).toBeUndefined();
+    expect(bruno.sala()?.ajustePontuacao).toBeUndefined();
+    expect(bruno.rodadas()[0].ajustePontuacao).toEqual({ sugestaoOriginal: '5', justificativa: 'Dependência externa' });
     expect(bruno.pontuacao()).toBe('');
     expect(bruno.rodadas()).toMatchObject([
       { numero: 1, descricao: 'Login com Google', pontuacaoFinal: '13', votos: [{ valor: '5' }, { valor: '5' }] },
@@ -272,7 +301,7 @@ describe('SalaStore', () => {
     });
 
     const pontuacao = ana.definirPontuacao('13');
-    expect(ana.ocupado()).toBe(false);
+    expect(ana.ocupado()).toBe(true);
     await Promise.all([pontuacao, ana.iniciarRodada('Recuperar senha')]);
     await estavel();
 

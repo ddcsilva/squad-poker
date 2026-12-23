@@ -14,7 +14,7 @@ export class Pessoa {
     this.controles = page.getByRole('group', { name: 'Controles do moderador' });
     this.dialogo = page.getByRole('dialog');
     this.participantes = page.getByRole('region', { name: 'Participantes' }).getByRole('listitem');
-    this.pontuacao = page.getByLabel('Pontuação final');
+    this.pontuacao = page.getByRole('button', { name: 'Editar pontuação final' });
   }
 
   /** Devolve o código da sala. */

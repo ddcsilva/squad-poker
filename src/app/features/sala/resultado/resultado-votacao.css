@@ -42,3 +42,18 @@
     row-gap: 0.25rem;
   }
 }
+
+.curta {
+  display: none;
+}
+@media (height <= 42rem) {
+  .atual .decisao {
+    margin-bottom: 0.25rem;
+  }
+  .atual .motivo {
+    display: none;
+  }
+  .curta {
+    display: inline-block;
+  }
+}

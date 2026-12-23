@@ -2,6 +2,7 @@ import { computed, effect, inject, linkedSignal, Resource, resource, Service, Si
 import { rxResource } from '@angular/core/rxjs-interop';
 import { mensagemDoErro } from '@core/erros/erro-amigavel';
 import { Sessao } from '@core/sessao/sessao';
+import { prepararEdicao } from '@domain/sala/pontuacao';
 import { codigoSalaValido } from '@domain/sala/codigo-sala';
 import { OperacaoInvalidaError, SalaNaoEncontradaError } from '@domain/sala/sala-errors';
 import { ResultadoDaRodada, SalaRepository } from '@domain/sala/sala-repository';
@@ -270,9 +271,11 @@ export class SalaStore {
     return this.executar(codigo => this.repositorio.votarDeNovo(codigo));
   }
 
-  /** Não ocupa os botões: quem digita a pontuação costuma clicar em "Nova rodada" em seguida. */
-  definirPontuacao(pontuacao: string): Promise<boolean> {
-    return this.avisarSeFalhar(this.enfileirar(codigo => this.repositorio.definirPontuacao(codigo, pontuacao)));
+  async definirPontuacao(valor: string, justificativa = '', anterior = this.sala()): Promise<void> {
+    if (!anterior || !this.souDono() || !this.votosCarregados())
+      throw new OperacaoInvalidaError('Confira a rodada atual.');
+    const edicao = prepararEdicao(anterior, this.apuracao().sugestao, valor, justificativa);
+    await this.gravar(codigo => this.repositorio.definirPontuacao(codigo, edicao));
   }
 
   /** Guarda a rodada atual no histórico e começa outra. Falha com erro, para o formulário mostrar o motivo. */

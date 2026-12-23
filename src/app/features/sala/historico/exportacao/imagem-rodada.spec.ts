@@ -16,6 +16,13 @@ describe('imagem-rodada', () => {
     expect(tamanhoFontePontuacao(valor)).toBe(esperado);
   });
 
+  it('mantém a justificativa completa quando uma palavra ultrapassa a largura', () => {
+    const texto = 'a'.repeat(200);
+    const linhas = quebrarLinhas(ctxFalso, texto, 120);
+    expect(linhas.join('')).toBe(texto);
+    for (const linha of linhas) expect(ctxFalso.measureText(linha).width).toBeLessThanOrEqual(120);
+  });
+
   it('encurta textos preservando emojis completos', () => {
     const resultado = encurtar(ctxFalso, 'Ana 🚀🔥✨', 60);
     expect(resultado).toBe('Ana 🚀…');

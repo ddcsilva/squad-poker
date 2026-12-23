@@ -1,4 +1,5 @@
 import { formatarCodigoSala } from '@domain/sala/codigo-sala';
+import { linhasDoAjuste } from '@domain/sala/pontuacao';
 import { Rodada, Sala } from '@domain/sala/sala.model';
 import { apurar, descreverApuracao } from '@domain/sala/votacao';
 import { TRACO_CAFE } from '@shared/ui/carta-poker/desenhos';
@@ -39,7 +40,9 @@ function desenharRodada(rodada: Rodada, codigoSala: string, marca?: HTMLCanvasEl
   const descricao = quebrarLinhas(ctx, rodada.descricao, LARGURA - MARGEM * 2);
 
   ctx.font = `400 14px ${FONTE}`;
-  const resumo = quebrarLinhas(ctx, descreverApuracao(apuracao), LARGURA - MARGEM * 2);
+  const resumo = [...linhasDoAjuste(rodada), descreverApuracao(apuracao)].flatMap(linha =>
+    quebrarLinhas(ctx, linha, LARGURA - MARGEM * 2)
+  );
 
   const alturaCartao = ALTURA_CARTA * ESCALA_VOTO + 32;
   const espaco = 14;
@@ -243,8 +246,19 @@ export function quebrarLinhas(ctx: MedidorTexto, texto: string, larguraMaxima: n
     } else {
       atual = candidata;
     }
+    if (ctx.measureText(atual).width > larguraMaxima) {
+      const caracteres = Array.from(atual);
+      atual = '';
+      for (const caractere of caracteres) {
+        if (atual && ctx.measureText(atual + caractere).width > larguraMaxima) {
+          linhas.push(atual);
+          atual = '';
+        }
+        atual += caractere;
+      }
+    }
   }
-  return [...linhas, atual].map(linha => encurtar(ctx, linha, larguraMaxima));
+  return [...linhas, atual];
 }
 
 export function encurtar(ctx: MedidorTexto, texto: string, larguraMaxima: number): string {

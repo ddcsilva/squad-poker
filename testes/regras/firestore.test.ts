@@ -8,6 +8,7 @@ import {
   collection,
   collectionGroup,
   deleteDoc,
+  deleteField,
   doc,
   Firestore,
   getDoc,
@@ -90,14 +91,47 @@ describe('sala', () => {
   });
 
   it('só volta a votar em um ciclo novo com pontuação limpa e mesma descrição ao repetir', async () => {
-    await updateDoc(doc(ana, SALA), { status: 'revelada', pontuacaoFinal: '5' });
+    await updateDoc(doc(ana, SALA), { status: 'revelada' });
+    await updateDoc(doc(ana, SALA), {
+      pontuacaoFinal: '5',
+      ajustePontuacao: { sugestaoOriginal: '8', justificativa: '' },
+    });
     await assertFails(updateDoc(doc(ana, SALA), { status: 'votando', pontuacaoFinal: '' }));
     await assertFails(updateDoc(doc(ana, SALA), { status: 'votando', ciclo: 2 }));
     await assertFails(
       updateDoc(doc(ana, SALA), { status: 'votando', ciclo: 2, pontuacaoFinal: '', descricao: 'Outra' })
     );
     await assertFails(updateDoc(doc(ana, SALA), { status: 'votando', ciclo: 2, pontuacaoFinal: '', rodada: 3 }));
-    await assertSucceeds(updateDoc(doc(ana, SALA), { status: 'votando', ciclo: 2, pontuacaoFinal: '' }));
+    await assertFails(updateDoc(doc(ana, SALA), { status: 'votando', ciclo: 2, pontuacaoFinal: '' }));
+    await assertSucceeds(
+      updateDoc(doc(ana, SALA), { status: 'votando', ciclo: 2, pontuacaoFinal: '', ajustePontuacao: deleteField() })
+    );
+  });
+
+  it('só o moderador pode ajustar a pontuação depois da revelação', async () => {
+    const ajuste = { pontuacaoFinal: '8', ajustePontuacao: { sugestaoOriginal: '13', justificativa: 'Reuso' } };
+    await assertFails(updateDoc(doc(ana, SALA), ajuste));
+    await assertFails(updateDoc(doc(ana, SALA), { ...ajuste, status: 'revelada' }));
+    await updateDoc(doc(ana, SALA), { status: 'revelada' });
+    await assertFails(updateDoc(doc(bruno, SALA), ajuste));
+    await assertFails(updateDoc(doc(ana, SALA), { pontuacaoFinal: '8' }));
+    await assertSucceeds(updateDoc(doc(ana, SALA), ajuste));
+    await assertFails(updateDoc(doc(ana, SALA), { 'ajustePontuacao.sugestaoOriginal': '3' }));
+    await assertFails(updateDoc(doc(ana, SALA), { 'ajustePontuacao.justificativa': 'x'.repeat(201) }));
+    await assertFails(updateDoc(doc(ana, SALA), { 'ajustePontuacao.extra': true }));
+    await assertFails(updateDoc(doc(ana, SALA), { pontuacaoFinal: '' }));
+    await assertSucceeds(updateDoc(doc(ana, SALA), { pontuacaoFinal: '', ajustePontuacao: deleteField() }));
+  });
+
+  it('valida cartas e números normalizados no servidor', async () => {
+    await updateDoc(doc(ana, SALA), { status: 'revelada' });
+    const gravar = (pontuacaoFinal: string) =>
+      updateDoc(doc(ana, SALA), {
+        pontuacaoFinal,
+        ajustePontuacao: { sugestaoOriginal: '', justificativa: 'a'.repeat(200) },
+      });
+    for (const valor of ['0', '0,01', '6,5', '99,99', '100', '?', '☕']) await assertSucceeds(gravar(valor));
+    for (const valor of ['101', '100,01', '-1', '1,234', 'abc', '6.5', '']) await assertFails(gravar(valor));
   });
 
   it('não reabre nem é apagada depois de encerrada', async () => {
@@ -215,6 +249,16 @@ describe('rodada', () => {
     await assertFails(setDoc(doc(bruno, SALA, 'rodadas/1'), rodada()));
     await assertFails(setDoc(doc(ana, SALA, 'rodadas/2'), rodada()));
     await assertSucceeds(setDoc(doc(ana, SALA, 'rodadas/1'), rodada()));
+  });
+
+  it('exige a mesma decisão e justificativa no histórico', async () => {
+    await updateDoc(doc(ana, SALA), { status: 'revelada' });
+    const ajustePontuacao = { sugestaoOriginal: '5', justificativa: 'Já implementado' };
+    await updateDoc(doc(ana, SALA), { pontuacaoFinal: '3', ajustePontuacao });
+    const ref = doc(ana, SALA, 'rodadas/1');
+    await assertFails(setDoc(ref, { ...rodada(), pontuacaoFinal: '3' }));
+    await assertFails(setDoc(ref, { ...rodada(), ajustePontuacao }));
+    await assertSucceeds(setDoc(ref, { ...rodada(), pontuacaoFinal: '3', ajustePontuacao }));
   });
 
   it('não é reescrita', async () => {

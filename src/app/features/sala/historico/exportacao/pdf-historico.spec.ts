@@ -20,6 +20,25 @@ describe('PDF do histórico', () => {
     expect(paraPdf(texto)).toBe(esperado);
   });
 
+  it('mostra o ajuste e soma a pontuação final, preservando a sugestão e os votos', () => {
+    const resultado = rodada(1);
+    const conteudo = gerarPdf(
+      [
+        {
+          ...resultado,
+          votos: resultado.votos.map((voto, i) => ({ ...voto, valor: i === 0 ? '8' : '13' })),
+          pontuacaoFinal: '8',
+          ajustePontuacao: { sugestaoOriginal: '13', justificativa: 'Reuso do login' },
+        },
+      ],
+      SALA
+    ).output();
+    expect(conteudo).toContain('Total: 8 pts');
+    expect(conteudo).toContain('Ajustada pelo moderador');
+    expect(conteudo).toContain('Sugestão original: 13');
+    expect(conteudo).toContain('Justificativa: Reuso do login');
+  });
+
   it('continua em outra página quando as rodadas não cabem', () => {
     expect(gerarPdf([rodada(1)], SALA).getNumberOfPages()).toBe(1);
     expect(

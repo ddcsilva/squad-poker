@@ -43,17 +43,26 @@
       @for (rodada of recentes(); track rodada.numero) {
         <li>
           <a
-            class="group -mx-2 flex items-center gap-4 rounded-lg px-2 py-3 transition-colors hover:bg-nevoa/50"
+            class="group -mx-2 flex items-center gap-2 rounded-lg px-2 py-3 transition-colors hover:bg-nevoa/50 sm:gap-4"
             [routerLink]="[rodada.numero]">
-            <app-carta-poker
-              class="w-11 shrink-0 group-hover:border-marca-texto"
-              [valor]="rodada.pontuacaoFinal || '–'"
-              [compacta]="true" />
+            <span class="relative shrink-0">
+              <app-carta-poker
+                class="w-11 shrink-0 group-hover:border-marca-texto"
+                [valor]="rodada.pontuacaoFinal || '–'"
+                [compacta]="true" />
+              @if (rodada.indicador) {
+                <span
+                  class="absolute -end-1 -bottom-1 grid size-5 place-items-center rounded-full bg-nevoa text-[10px] text-marca-texto ring-2 ring-superficie"
+                  [title]="rodada.indicador">
+                  <app-icone nome="lapis" /><span class="sr-only">{{ rodada.indicador }}</span>
+                </span>
+              }
+            </span>
             <span class="min-w-0 flex-1">
               <span class="line-clamp-2 font-medium wrap-anywhere group-hover:text-marca-texto">{{
                 rodada.descricao
               }}</span>
-              <span class="text-sm text-texto-suave tabular-nums">
+              <span class="text-xs text-texto-suave tabular-nums sm:text-sm">
                 Rodada {{ rodada.numero }}, {{ rodada.encerradaEm | date: "dd/MM/yyyy 'às' HH:mm" }}
               </span>
             </span>

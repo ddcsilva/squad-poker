@@ -1,30 +1,120 @@
-<label class="group block cursor-text" title="Mudar a pontuação final">
-  <span class="[container-type:inline-size] relative block rounded-[10px] shadow-sm">
-    <input
-      #entrada
-      type="text"
-      inputmode="decimal"
-      autocomplete="off"
-      maxlength="6"
-      placeholder="–"
-      class="aspect-5/7 w-full rounded-[10px] border border-marca bg-marca text-center font-semibold text-white tabular-nums transition-[filter,box-shadow] group-hover:brightness-105 placeholder:text-white/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-texto"
-      [class]="texto().length > 4 ? 'text-[26cqi]' : texto().length > 2 ? 'text-[30cqi]' : 'text-[44cqi]'"
-      [value]="texto()"
-      [attr.aria-invalid]="invalida() || null"
-      [attr.aria-describedby]="invalida() ? 'erro-pontuacao' : null"
-      (input)="digitar(entrada.value)"
-      (keydown.enter)="entrada.blur()"
-      (change)="salvar(entrada.value)" />
+<div class="relative">
+  <app-pontuacao-final [pontuacao]="store.pontuacao()" />
+  <button
+    type="button"
+    class="group absolute inset-0 rounded-[10px]"
+    aria-label="Editar pontuação final"
+    [attr.aria-description]="store.pontuacao() || 'Sem pontuação'"
+    aria-haspopup="dialog"
+    [attr.aria-disabled]="store.ocupado() || null"
+    (click)="abrir()">
     <app-icone
       nome="lapis"
-      aria-hidden="true"
-      class="pointer-events-none absolute end-[9cqi] top-[9cqi] text-[14cqi] text-white/90 transition-transform group-hover:scale-110" />
-  </span>
-  <span
-    class="mt-2 block text-center text-xs font-medium sm:text-sm [@media(max-height:30rem)]:mt-1 [@media(max-height:30rem)]:text-xs"
-    >Pontuação final</span
-  >
-</label>
-@if (invalida()) {
-  <p id="erro-pontuacao" class="mt-1 text-sm text-perigo-texto" role="alert">Use um número de 0 a 100 ou uma carta.</p>
+      class="pointer-events-none absolute end-[9%] top-[7%] text-sm text-white/90 transition-transform motion-safe:group-hover:scale-110" />
+  </button>
+</div>
+
+@if (anterior()) {
+  <app-dialogo titulo="Editar pontuação" #janela [bloqueado]="store.ocupado()" (fechou)="anterior.set(undefined)">
+    <form class="grid grid-cols-1 gap-4 text-sm [@media(max-height:42rem)]:gap-2" (submit)="salvar($event, entrada)">
+      <div class="rounded-xl bg-nevoa px-3 py-2">
+        <p class="flex items-center justify-between gap-2 font-medium text-marca-texto">
+          Sugestão da votação <strong>{{ sugestao() || '–' }}</strong>
+        </p>
+        <p class="mt-0.5 text-xs text-texto-suave">{{ resumo() }}</p>
+      </div>
+      <div class="relative">
+        <label class="block pe-28 font-medium" for="valor-final">Pontuação final</label>
+        <input
+          #entrada
+          id="valor-final"
+          type="text"
+          inputmode="decimal"
+          autocomplete="off"
+          class="mt-1.5 w-full rounded-lg border border-contorno bg-superficie px-3 py-2 text-base font-medium tabular-nums aria-invalid:border-perigo-texto"
+          [value]="texto()"
+          (input)="digitar(entrada.value)"
+          (focus)="entrada.select()"
+          [readOnly]="store.ocupado()"
+          [attr.aria-invalid]="erro() ? true : null"
+          aria-describedby="orientacao-pontuacao" />
+        <button
+          type="button"
+          class="absolute end-0 -top-1.5 min-h-8 text-xs font-medium text-marca-texto hover:underline"
+          [disabled]="store.ocupado()"
+          (click)="restaurar()">
+          Restaurar sugestão
+        </button>
+        <div class="mt-2 flex flex-wrap justify-center gap-1" role="group" aria-label="Cartas do baralho">
+          @for (carta of cartas; track carta.valor) {
+            <button
+              type="button"
+              [attr.aria-label]="carta.nome"
+              [attr.aria-pressed]="valor() === carta.valor"
+              [disabled]="store.ocupado()"
+              (click)="digitar(carta.valor)"
+              class="grid h-11 min-w-9 flex-1 place-items-center rounded-lg border border-borda font-medium tabular-nums transition-colors hover:border-marca-texto aria-pressed:border-marca aria-pressed:bg-marca aria-pressed:text-white max-[28rem]:w-[calc(20%-4px)] max-[28rem]:flex-none">
+              <app-valor-carta [valor]="carta.valor" />
+            </button>
+          }
+        </div>
+        <div id="orientacao-pontuacao" aria-live="polite">
+          @if (erro()) {
+            <p class="mt-2 text-perigo-texto">{{ erro() }}</p>
+          } @else if (foraDoBaralho()) {
+            <p
+              class="mt-2 flex items-start gap-1.5 rounded-lg bg-[light-dark(#fff4d6,#44371e)] p-2 text-xs text-[light-dark(#794500,#ffe2a0)]">
+              <app-icone nome="info" /> Esta pontuação não faz parte do baralho. Você pode utilizá-la mesmo assim.
+            </p>
+          }
+        </div>
+      </div>
+      <div>
+        <div class="flex items-center justify-between gap-1">
+          <label class="font-medium" for="justificativa">Justificativa (opcional)</label>
+          <span class="text-xs text-texto-suave tabular-nums"
+            >{{ automatico() ? 0 : motivo().length }}/{{ limite }}</span
+          >
+        </div>
+        <textarea
+          #justificativa
+          id="justificativa"
+          rows="2"
+          class="mt-1.5 block w-full resize-y rounded-lg border border-contorno bg-superficie px-3 py-2 text-base disabled:bg-fundo"
+          [maxLength]="limite"
+          [value]="automatico() ? '' : motivo()"
+          [disabled]="automatico() || store.ocupado()"
+          (input)="motivo.set(justificativa.value)"
+          aria-describedby="aviso-justificativa"></textarea>
+        <p id="aviso-justificativa" class="mt-1 text-xs text-texto-suave">
+          @if (automatico()) {
+            {{
+              anterior()?.pontuacaoFinal
+                ? 'Salvar remove o ajuste e a justificativa.'
+                : 'Escolha uma pontuação diferente para justificar o ajuste.'
+            }}
+          } @else {
+            Visível para quem tem o link da sala e incluída no PDF e na imagem.
+          }
+        </p>
+      </div>
+      @if (falha()) {
+        <p role="alert" class="text-perigo-texto">{{ falha() }}</p>
+      }
+      <div class="flex items-center justify-end gap-2 max-[28rem]:[&>button]:flex-1">
+        <button type="button" appBotao="secundario" [disabled]="store.ocupado()" (click)="janela.fechar()">
+          Cancelar
+        </button>
+        <button type="submit" appBotao [ocupado]="store.ocupado()">Salvar</button>
+      </div>
+      <button
+        type="button"
+        class="absolute end-2 top-3 grid size-11 place-items-center rounded-xl text-texto-suave hover:bg-nevoa"
+        aria-label="Fechar edição"
+        [disabled]="store.ocupado()"
+        (click)="janela.fechar()">
+        <app-icone nome="fechar" />
+      </button>
+    </form>
+  </app-dialogo>
 }

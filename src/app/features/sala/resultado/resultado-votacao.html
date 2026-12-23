@@ -1,11 +1,53 @@
 <div
   [class.atual]="!detalhar()"
   class="flex flex-wrap items-center justify-center gap-x-[clamp(1rem,4vw,3rem)] gap-y-5">
-  <div class="pontuacao w-[clamp(6rem,17dvh,8rem)] shrink-0 pontuacao-entra [@media(max-height:30rem)]:w-16">
+  <div
+    [class]="detalhar() ? 'max-sm:w-24' : ''"
+    class="pontuacao w-[clamp(6rem,17dvh,8rem)] shrink-0 pontuacao-entra [@media(max-height:30rem)]:w-16">
     <ng-content />
   </div>
 
   <div class="resumo max-w-xl min-w-[min(100%,15rem)] flex-1 max-sm:text-center">
+    @if (decisao(); as info) {
+      <div class="decisao mb-3 text-sm">
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1 max-sm:justify-center" role="status">
+          <span
+            class="inline-flex items-center gap-1 rounded-full bg-nevoa px-2.5 py-1 text-xs font-medium text-marca-texto">
+            <app-icone nome="lapis" />{{ info.rotulo }}
+          </span>
+          <span class="text-xs text-texto-suave">
+            {{ info.sugestao ? 'Sugestão original: ' + info.sugestao : 'Sem sugestão numérica' }}
+          </span>
+          <span class="sr-only">Pontuação final: {{ pontuacao() }}</span>
+        </div>
+        @if (info.justificativa) {
+          @if (detalhar() || info.justificativa.length <= 60) {
+            <p class="motivo mt-1.5 text-texto-suave">{{ info.justificativa }}</p>
+          }
+          @if (!detalhar()) {
+            <button
+              type="button"
+              [class.curta]="info.justificativa.length <= 60"
+              aria-haspopup="dialog"
+              class="min-h-9 rounded-md text-sm font-medium text-marca-texto hover:underline"
+              (click)="justificativaAberta.set(true)">
+              Ver justificativa
+            </button>
+            @if (justificativaAberta()) {
+              <app-dialogo #detalhe titulo="Justificativa do ajuste" (fechou)="justificativaAberta.set(false)">
+                <p class="text-start text-base">{{ info.justificativa }}</p>
+                <button
+                  type="button"
+                  class="ms-auto mt-4 block min-h-11 min-w-16 rounded-lg bg-nevoa px-3 font-medium text-marca-texto"
+                  (click)="detalhe.fechar()">
+                  Fechar
+                </button>
+              </app-dialogo>
+            }
+          }
+        }
+      </div>
+    }
     @if (consenso()) {
       <p
         class="consenso-pulso mb-2 inline-flex items-center gap-1 rounded-full bg-sucesso-suave px-2.5 py-0.5 text-xs font-medium text-sucesso">
@@ -35,7 +77,7 @@
 
 @if (detalhar() && votos().length) {
   <h3 class="sr-only">Voto de cada pessoa</h3>
-  <ul class="mt-8 grid grid-cols-[repeat(auto-fill,minmax(5.25rem,1fr))] gap-x-3 gap-y-6">
+  <ul class="mt-5 grid grid-cols-[repeat(auto-fill,minmax(5.25rem,1fr))] gap-x-3 gap-y-6 sm:mt-8">
     @for (voto of votos(); track voto.participanteId) {
       <li>
         <app-carta-poker class="w-[4.5rem]" [valor]="voto.valor" [destaque]="maisVotadas().includes(voto.valor)" />

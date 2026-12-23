@@ -1,6 +1,6 @@
 import { Page } from '@playwright/test';
 import { setTimeout } from 'node:timers/promises';
-import { expect, test } from './pessoas';
+import { expect, Pessoa, test } from './pessoas';
 
 const DOCUMENTOS = 'http://127.0.0.1:8080/v1/projects/demo-squad-poker/databases/(default)/documents';
 
@@ -87,6 +87,28 @@ test('revelar com votos faltando pede confirmação e diz quem falta', async ({ 
   await expect(elisa.page.getByText('Só uma pessoa votou, e escolheu 5.', { exact: true })).toBeVisible();
 });
 
+test('uma edição aberta em outra aba não sobrescreve um ajuste mais recente', async ({ pessoa }) => {
+  const ana = await pessoa('Ana');
+  await ana.criarSala();
+  await ana.votar('13');
+  await expect(ana.page.getByText('Todos votaram', { exact: true })).toBeVisible();
+  await ana.clicar('Revelar votos');
+  await expect(ana.pontuacao).toHaveAccessibleDescription('13');
+  const outra = new Pessoa('Ana', await ana.page.context().newPage());
+  await outra.page.goto(ana.page.url());
+  await outra.pontuacao.click();
+  await outra.clicar('5', outra.dialogo);
+
+  await ana.pontuacao.click();
+  await ana.clicar('8', ana.dialogo);
+  await ana.clicar('Salvar');
+  await expect(ana.pontuacao).toHaveAccessibleDescription('8');
+  await outra.clicar('Salvar');
+  await expect(outra.dialogo.getByRole('alert')).toContainText('outra aba');
+  await outra.clicar('Cancelar');
+  await expect(outra.pontuacao).toHaveAccessibleDescription('8');
+});
+
 test('a pontuação do moderador vale para todos e vai ao histórico', async ({ pessoa }) => {
   const [ana, bruno] = await Promise.all([pessoa('Ana'), pessoa('Bruno')]);
   await bruno.entrar(await ana.criarSala());
@@ -94,14 +116,20 @@ test('a pontuação do moderador vale para todos e vai ao histórico', async ({ 
   await expect(ana.page.getByText('Todos votaram', { exact: true })).toBeVisible();
   await ana.clicar('Revelar votos');
 
-  await ana.pontuacao.fill('muito');
-  await ana.pontuacao.press('Enter');
-  await expect(ana.page.getByRole('alert')).toHaveText('Use um número de 0 a 100 ou uma carta.');
-
-  // Sem Enter: o clique no botão é que tira o foco do campo, e não pode se perder.
-  await ana.pontuacao.fill('6.5');
-  await ana.clicar('Nova rodada');
+  await ana.pontuacao.click();
+  const campo = ana.dialogo.getByLabel('Pontuação final');
+  await campo.fill('muito');
+  await ana.clicar('Salvar');
+  await expect(ana.dialogo.getByText(/Use um número de 0 a 100/)).toBeVisible();
+  await campo.fill('6.5');
+  await expect(ana.dialogo.getByText(/não faz parte do baralho/)).toBeVisible();
+  await ana.dialogo.getByLabel('Justificativa').fill('Escopo revisado');
+  await expect(bruno.page.getByText('Escopo revisado')).toHaveCount(0);
+  await ana.clicar('Salvar');
   await expect(bruno.page.getByText('6,5', { exact: true })).toBeVisible();
+  await expect(bruno.page.getByText('Definida pelo moderador')).toBeVisible();
+  await expect(bruno.page.getByText('Escopo revisado')).toBeVisible();
+  await ana.clicar('Nova rodada');
   await ana.page.getByLabel('O que o time vai estimar agora?').fill('Recuperar senha');
   await ana.page.keyboard.press('Enter');
 
@@ -109,7 +137,11 @@ test('a pontuação do moderador vale para todos e vai ao histórico', async ({ 
   await expect(bruno.page.getByRole('heading', { name: 'Recuperar senha' })).toBeVisible();
   await expect(bruno.page.getByText('0 de 2 votaram', { exact: true })).toBeVisible();
   await bruno.abrirPagina('Histórico');
-  await expect(bruno.page.getByRole('link', { name: /Login com Google/ })).toContainText('6,5');
+  const rodada = bruno.page.getByRole('link', { name: /Login com Google/ });
+  await expect(rodada).toContainText('6,5');
+  await expect(rodada).not.toContainText('Escopo revisado');
+  await rodada.click();
+  await expect(bruno.page.getByText('Escopo revisado')).toBeVisible();
 });
 
 /** O token de acesso que o Firebase guarda no navegador da pessoa. */
@@ -148,6 +180,6 @@ test('moderador espectador acompanha o time e revela a rodada pelo celular', asy
   await carla.votar('Não sei estimar');
   await expect(page.getByText('Todos votaram', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Revelar votos' }).tap();
-  await expect(ana.pontuacao).toHaveValue('');
+  await expect(ana.pontuacao).toHaveAccessibleDescription('Sem pontuação');
   await expect(page.getByText('Empate entre ? e café. Vale conversar e votar de novo.', { exact: true })).toBeVisible();
 });

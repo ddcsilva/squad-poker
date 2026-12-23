@@ -1,6 +1,7 @@
 import { inject, Service } from '@angular/core';
 import { Observable } from 'rxjs';
 import { FirestoreSalaRepository } from './firestore-sala-repository';
+import { EdicaoPontuacao } from './pontuacao';
 import { Identificacao, Participante, Rodada, Sala, VotoDaRodada } from './sala.model';
 
 /** O que vai para o histórico junto com o que a sala já guarda. */
@@ -35,7 +36,7 @@ export abstract class SalaRepository {
 
   abstract revelar(codigo: string): Promise<void>;
   abstract votarDeNovo(codigo: string): Promise<void>;
-  abstract definirPontuacao(codigo: string, pontuacao: string): Promise<void>;
+  abstract definirPontuacao(codigo: string, edicao: EdicaoPontuacao): Promise<void>;
   abstract iniciarRodada(codigo: string, descricao: string, resultado: ResultadoDaRodada): Promise<void>;
   /** Guarda a rodada em andamento no histórico quando os votos já foram revelados. */
   abstract encerrar(codigo: string, resultado: ResultadoDaRodada | undefined): Promise<void>;

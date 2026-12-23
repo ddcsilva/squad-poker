@@ -68,11 +68,12 @@ test('só a lista que estava aberta acompanha o giro, e o consenso destaca o sel
   await expect(cartas.first()).toHaveCSS('animation-name', 'virar');
   await expect(cartas.last()).toHaveCSS('animation-delay', '0.035s');
   await expect(cartas.last()).toHaveCSS('animation-duration', '0.32s');
-  await expect(ana.pontuacao).toHaveValue('');
+  await expect(ana.pontuacao).toHaveAccessibleDescription('Sem pontuação');
   const selo = ana.page.getByText('Consenso do time').locator('..');
   await expect.poll(() => selo.evaluate(el => getComputedStyle(el, '::before').animationName)).toBe('pulso-consenso');
-  await ana.pontuacao.fill('3');
-  await ana.pontuacao.press('Enter');
+  await ana.pontuacao.click();
+  await ana.clicar('3', ana.dialogo);
+  await ana.clicar('Salvar');
   await expect(bruno.page.getByText('3', { exact: true })).toBeVisible();
 
   await bruno.clicar('Fechar participantes');
@@ -104,7 +105,7 @@ test('o primeiro clique durante o retorno do baralho vale nos dois tipos de rein
   await expect(page.getByRole('heading', { name: 'Rodada 1' })).toBeVisible();
   await expect(page.getByText('Todos votaram', { exact: true })).toBeVisible();
   await ana.clicar('Revelar votos');
-  await expect(ana.pontuacao).toHaveValue('8');
+  await expect(ana.pontuacao).toHaveAccessibleDescription('8');
   await ana.clicar('Nova rodada');
   await page.getByLabel('O que o time vai estimar agora?').fill('Cadastro');
   await ana.clicar('Iniciar rodada');

@@ -4,6 +4,7 @@ import { FIRESTORE } from '@core/firebase/firebase';
 import { FirebaseError } from 'firebase/app';
 import {
   collection,
+  deleteField,
   doc,
   DocumentReference,
   DocumentSnapshot,
@@ -20,6 +21,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { map, Observable } from 'rxjs';
+import { conferirEdicao, EdicaoPontuacao } from './pontuacao';
 import { escolherCor } from './cores';
 import { OperacaoInvalidaError, SalaEncerradaError, SalaNaoEncontradaError } from './sala-errors';
 import type { ResultadoDaRodada, SalaRepository } from './sala-repository';
@@ -135,14 +137,25 @@ export class FirestoreSalaRepository implements SalaRepository {
 
   votarDeNovo(codigo: string): Promise<void> {
     return this.moderar(codigo, 'revelada', (transacao, ref, sala) => {
-      transacao.update(ref, { status: 'votando', ciclo: sala.ciclo + 1, pontuacaoFinal: '' });
+      transacao.update(ref, {
+        status: 'votando',
+        ciclo: sala.ciclo + 1,
+        pontuacaoFinal: '',
+        ajustePontuacao: deleteField(),
+      });
     });
   }
 
-  definirPontuacao(codigo: string, pontuacaoFinal: string): Promise<void> {
-    return this.moderar(codigo, 'revelada', (transacao, ref) => {
-      transacao.update(ref, { pontuacaoFinal });
-    });
+  definirPontuacao(codigo: string, edicao: EdicaoPontuacao): Promise<void> {
+    return comServidor(() =>
+      this.alterar(codigo, (transacao, ref, sala) => {
+        conferirEdicao(sala, edicao.anterior);
+        transacao.update(ref, {
+          pontuacaoFinal: edicao.pontuacaoFinal,
+          ajustePontuacao: edicao.ajustePontuacao ?? deleteField(),
+        });
+      })
+    );
   }
 
   iniciarRodada(codigo: string, descricao: string, resultado: ResultadoDaRodada): Promise<void> {
@@ -154,6 +167,7 @@ export class FirestoreSalaRepository implements SalaRepository {
         rodada: sala.rodada + 1,
         ciclo: sala.ciclo + 1,
         pontuacaoFinal: '',
+        ajustePontuacao: deleteField(),
       });
     });
   }
@@ -182,7 +196,7 @@ export class FirestoreSalaRepository implements SalaRepository {
 
   private async alterar(
     codigo: string,
-    acao: (transacao: Transaction, ref: DocumentReference, sala: Sala) => Promise<void>
+    acao: (transacao: Transaction, ref: DocumentReference, sala: Sala) => void | Promise<void>
   ): Promise<void> {
     const ref = this.refSala(codigo);
     await this.enviarVotoPendente();
@@ -209,12 +223,13 @@ export class FirestoreSalaRepository implements SalaRepository {
   private arquivar(
     transacao: Transaction,
     ref: DocumentReference,
-    { rodada, descricao, pontuacaoFinal }: Sala,
+    { rodada, descricao, pontuacaoFinal, ajustePontuacao }: Sala,
     { votos, sugestao }: ResultadoDaRodada
   ): void {
     transacao.set(doc(ref, 'rodadas', `${rodada}`), {
       descricao,
       pontuacaoFinal: pontuacaoFinal || sugestao,
+      ...(ajustePontuacao ? { ajustePontuacao } : {}),
       votos,
       encerradaEm: serverTimestamp(),
     });
@@ -262,8 +277,8 @@ function novoParticipante({ nome, tipo }: Identificacao, coresEmUso: string[]) {
 function lerSala(documento: DocumentSnapshot): Sala {
   const dados = documento.data();
   if (!dados) throw new SalaNaoEncontradaError();
-  const { donoId, descricao, status, rodada, ciclo, pontuacaoFinal } = dados as Omit<Sala, 'codigo'>;
-  return { codigo: documento.id, donoId, descricao, status, rodada, ciclo, pontuacaoFinal };
+  const { donoId, descricao, status, rodada, ciclo, pontuacaoFinal, ajustePontuacao } = dados as Omit<Sala, 'codigo'>;
+  return { codigo: documento.id, donoId, descricao, status, rodada, ciclo, pontuacaoFinal, ajustePontuacao };
 }
 
 function lerParticipante(documento: DocumentSnapshot): Participante {
@@ -284,6 +299,7 @@ function lerRodada(documento: DocumentSnapshot): Rodada {
     numero: Number(documento.id),
     descricao: dados['descricao'],
     pontuacaoFinal: dados['pontuacaoFinal'],
+    ajustePontuacao: dados['ajustePontuacao'],
     votos: dados['votos'] as VotoDaRodada[],
     encerradaEm: (dados['encerradaEm'] as Timestamp).toDate(),
   };

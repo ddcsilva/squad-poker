@@ -1,4 +1,5 @@
 import { formatarCodigoSala } from '@domain/sala/codigo-sala';
+import { linhasDoAjuste } from '@domain/sala/pontuacao';
 import { Rodada, Sala } from '@domain/sala/sala.model';
 import { somarPontuacoes } from '@domain/sala/votacao';
 import { jsPDF } from 'jspdf';
@@ -42,8 +43,11 @@ export function gerarPdf(rodadas: readonly Rodada[], sala: Sala, marca?: HTMLCan
   for (const rodada of rodadas) {
     const descricao: string[] = pdf.setFontSize(12).splitTextToSize(paraPdf(rodada.descricao), largura - MARGEM * 2);
 
+    const ajuste: string[] = linhasDoAjuste(rodada).flatMap(linha =>
+      pdf.setFontSize(10).splitTextToSize(paraPdf(linha), largura - MARGEM * 2)
+    );
     // O título não fica sozinho no fim da página: vai junto com o começo da tabela.
-    if (y + descricao.length * ALTURA_LINHA + 40 > altura - MARGEM) {
+    if (y + (descricao.length + ajuste.length) * ALTURA_LINHA + 40 > altura - MARGEM) {
       pdf.addPage();
       y = MARGEM;
     }
@@ -57,6 +61,14 @@ export function gerarPdf(rodadas: readonly Rodada[], sala: Sala, marca?: HTMLCan
     y += descricao.length * ALTURA_LINHA + 1;
 
     pdf.setTextColor(COR.marca).text(`Pontuação final: ${paraPdf(rodada.pontuacaoFinal) || '-'}`, MARGEM, y);
+
+    if (ajuste.length) {
+      pdf
+        .setFontSize(10)
+        .setTextColor(COR.textoSuave)
+        .text(ajuste, MARGEM, y + ALTURA_LINHA);
+      y += ajuste.length * ALTURA_LINHA;
+    }
 
     if (!rodada.votos.length) {
       pdf.setFontSize(10).setTextColor(COR.textoSuave);
