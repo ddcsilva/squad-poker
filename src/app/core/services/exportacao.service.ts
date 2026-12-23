@@ -1,9 +1,9 @@
 import { inject, Injectable } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { HistoricoRodada } from '../models/sala.model';
+import { desenharRodada } from './imagem-rodada';
 
 @Injectable({
   providedIn: 'root',
@@ -12,65 +12,18 @@ export class ExportacaoService {
   private datePipe = inject(DatePipe);
 
   /**
-   * Exporta um elemento DOM para uma imagem PNG
-   * @param element Elemento DOM a ser exportado como imagem
-   * @param nomeArquivo Nome base do arquivo (sem extensão)
-   * @param rodadaNumero Número da rodada para incluir no nome do arquivo
-   * @param timestamp Data/hora para incluir no nome do arquivo
-   * @returns Promise que resolve quando a exportação for concluída
+   * Baixa o resultado de uma rodada como imagem PNG
    */
-  async exportarElementoParaPNG(
-    element: HTMLElement,
-    nomeArquivo: string = 'poker-rodada',
-    rodadaNumero?: number,
-    timestamp?: Date
-  ): Promise<void> {
-    try {
-      // Configurações do html2canvas
-      const options: any = {
-        backgroundColor: 'white',
-        scale: 2, // Melhor qualidade em telas de alta resolução
-        logging: false,
-        useCORS: true,
-        allowTaint: true,
-      };
+  async exportarRodadaParaPNG(rodada: HistoricoRodada, codigoSala: string): Promise<void> {
+    const canvas = desenharRodada(rodada, codigoSala);
+    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error('Não foi possível gerar a imagem');
 
-      // Converter o elemento DOM para canvas
-      const canvas = await html2canvas(element, options);
-
-      // Obter a imagem como URL de dados
-      const dataUrl = canvas.toDataURL('image/png');
-
-      // Formatar o nome do arquivo
-      let nomeArquivoCompleto = nomeArquivo;
-
-      // Adicionar número da rodada se fornecido
-      if (rodadaNumero !== undefined) {
-        nomeArquivoCompleto += `-${rodadaNumero}`;
-      }
-
-      // Adicionar timestamp formatado se fornecido
-      if (timestamp) {
-        const dataFormatada = this.formatarData(timestamp);
-        nomeArquivoCompleto += `-${dataFormatada}`;
-      }
-
-      // Adicionar extensão
-      nomeArquivoCompleto += '.png';
-
-      // Criar link para download
-      const link = document.createElement('a');
-      link.href = dataUrl;
-      link.download = nomeArquivoCompleto;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-
-      return Promise.resolve();
-    } catch (error) {
-      console.error('Erro ao exportar para PNG:', error);
-      return Promise.reject(error);
-    }
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `poker-rodada-${rodada.numero}-${this.formatarData(rodada.timestamp)}.png`;
+    link.click();
+    URL.revokeObjectURL(link.href);
   }
 
   /**

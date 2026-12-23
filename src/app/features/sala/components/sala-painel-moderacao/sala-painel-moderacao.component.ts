@@ -1,10 +1,11 @@
-import { Component, input, output } from '@angular/core';
+import { Component, input, output, ChangeDetectionStrategy } from '@angular/core';
 
 import { SalaBotoesAcaoComponent } from '../sala-botoes-acao/sala-botoes-acao.component';
 
 @Component({
     selector: 'app-sala-painel-moderacao',
     imports: [SalaBotoesAcaoComponent],
+    changeDetection: ChangeDetectionStrategy.Eager,
     templateUrl: './sala-painel-moderacao.component.html'
 })
 export class SalaPainelModeracaoComponent {

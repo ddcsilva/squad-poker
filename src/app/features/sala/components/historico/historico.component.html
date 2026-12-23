@@ -20,14 +20,3 @@
     </app-historico-detalhes>
   }
 </div>
-
-<!-- Template usado para exportação -->
-<app-template-exportacao
-  [numeroRodada]="rodadaSelecionada()?.numero || 0"
-  [descricaoRodada]="rodadaSelecionada()?.descricao || ''"
-  [pontuacaoFinal]="rodadaSelecionada()?.pontuacaoFinal || ''"
-  [participantes]="mapearParticipantesParaTemplate()"
-  [codigoSala]="codigoSala()"
-  [dataRodada]="dataRodadaSelecionada"
-  [visivel]="templateVisivel()">
-</app-template-exportacao>

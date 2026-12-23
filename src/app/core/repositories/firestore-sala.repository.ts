@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
-import { Firestore, doc, setDoc, getDoc, onSnapshot, runTransaction } from '@angular/fire/firestore';
+import { doc, setDoc, getDoc, onSnapshot, runTransaction } from 'firebase/firestore';
+import { FIRESTORE } from '../firebase/firebase';
 import { Usuario } from '../models/usuario.model';
 import {
   SalaNaoEncontradaError,
@@ -16,7 +17,7 @@ import { ISalaRepository } from '../interfaces/sala-repository.interface';
   providedIn: 'root',
 })
 export class FirestoreSalaRepository implements ISalaRepository {
-  private firestore = inject(Firestore);
+  private firestore = inject(FIRESTORE);
 
   /**
    * Salva uma sala no Firestore

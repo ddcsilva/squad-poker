@@ -7,8 +7,7 @@
 
   @for (jogador of jogadores(); track trackByJogadorId($index, jogador)) {
     <div
-      class="bg-white rounded-md p-3 mb-2 flex items-center animate-fade-in"
-      [@jogadorAnimacao]>
+      class="bg-white rounded-md p-3 mb-2 flex items-center animate-fade-in">
       <!-- Avatar com primeira letra e cor -->
       <div
         [style.background-color]="jogador.cor"
@@ -30,7 +29,7 @@
         </div>
       </div>
       <!-- Tipo de jogador -->
-      <div class="text-xs bg-gray-100 px-2 py-1 rounded">
+      <div class="text-xs bg-gray-100 px-2 py-1 rounded-sm">
         {{ obterTipoTexto(jogador) }}
       </div>
       <!-- Botão remover (visível apenas para o dono da sala) -->

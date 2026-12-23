@@ -1,6 +1,5 @@
-import { Component, inject, input, output } from '@angular/core';
+import { Component, inject, input, output, ChangeDetectionStrategy } from '@angular/core';
 
-import { trigger, transition, style, animate } from '@angular/animations';
 import { SafeHtml } from '@angular/platform-browser';
 import { IconesService } from '../../../../core/services/icones.service';
 
@@ -8,14 +7,7 @@ import { IconesService } from '../../../../core/services/icones.service';
     selector: 'app-sala-encerrada',
     imports: [],
     templateUrl: './sala-encerrada.component.html',
-    animations: [
-        trigger('fadeIn', [
-            transition(':enter', [
-                style({ opacity: 0, transform: 'translateY(-10px)' }),
-                animate('300ms ease-out', style({ opacity: 1, transform: 'translateY(0)' })),
-            ]),
-        ]),
-    ]
+    changeDetection: ChangeDetectionStrategy.Eager
 })
 export class SalaEncerradaComponent {
   private iconesService = inject(IconesService);

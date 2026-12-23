@@ -1,9 +1,10 @@
-import { Component, input, output } from '@angular/core';
+import { Component, input, output, ChangeDetectionStrategy } from '@angular/core';
 import { NgClass } from '@angular/common';
 
 @Component({
     selector: 'app-confirmacao-modal',
     imports: [NgClass],
+    changeDetection: ChangeDetectionStrategy.Eager,
     templateUrl: './confirmacao-modal.component.html'
 })
 export class ConfirmacaoModalComponent {

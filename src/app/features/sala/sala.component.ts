@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 
 import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop'; // 🆕 Import essencial
@@ -34,6 +34,7 @@ import { VotoValidators } from '../../core/validators/voto.validators';
     SalaPainelModeracaoComponent,
     SalaRemoverParticipanteModalComponent
 ],
+    changeDetection: ChangeDetectionStrategy.Eager,
     templateUrl: './sala.component.html'
 })
 export class SalaComponent implements OnInit {

@@ -1,21 +1,12 @@
-import { Component, input, output } from '@angular/core';
+import { Component, input, output, ChangeDetectionStrategy } from '@angular/core';
 import { NgClass } from '@angular/common';
 import { CartaoPokerComponent } from '../../../../shared/components/cartao-poker/cartao-poker.component';
-import { trigger, transition, style, animate } from '@angular/animations';
 
 @Component({
     selector: 'app-cartao-votacao',
     imports: [NgClass, CartaoPokerComponent],
     templateUrl: './cartao-votacao.component.html',
-    animations: [
-        trigger('fadeInOut', [
-            transition(':enter', [
-                style({ opacity: 0, transform: 'translateY(10px)' }),
-                animate('200ms ease-out', style({ opacity: 1, transform: 'translateY(0)' })),
-            ]),
-            transition(':leave', [animate('150ms ease-in', style({ opacity: 0, transform: 'translateY(10px)' }))]),
-        ]),
-    ]
+    changeDetection: ChangeDetectionStrategy.Eager
 })
 export class CartaoVotacaoComponent {
   readonly cartasDisponiveis = input<string[]>([]);

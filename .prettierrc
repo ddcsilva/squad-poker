@@ -10,5 +10,17 @@
   "htmlWhitespaceSensitivity": "css",
   "insertPragma": false,
   "bracketSameLine": true,
-  "proseWrap": "preserve"
+  "proseWrap": "preserve",
+  "plugins": [
+    "prettier-plugin-tailwindcss"
+  ],
+  "tailwindStylesheet": "./src/styles.css",
+  "overrides": [
+    {
+      "files": "*.html",
+      "options": {
+        "parser": "angular"
+      }
+    }
+  ]
 }

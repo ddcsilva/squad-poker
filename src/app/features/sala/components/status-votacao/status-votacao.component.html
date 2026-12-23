@@ -1,4 +1,4 @@
-<div class="mb-4 p-3 bg-gray-50 rounded-lg border-l-4 border-poker-blue shadow-sm" role="status">
+<div class="mb-4 p-3 bg-gray-50 rounded-lg border-l-4 border-poker-blue shadow-xs" role="status">
   <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center">
     <div class="text-sm font-medium text-gray-700 mb-1 sm:mb-0">Rodada {{ numeroRodada() }}</div>
 
@@ -7,7 +7,7 @@
         <!-- Participante que já votou -->
         @if (!votosRevelados() && usr.tipo === 'participante' && usr.voto) {
           <span
-            class="bg-green-100 text-green-800 px-2 py-1 rounded font-medium flex items-center">
+            class="bg-green-100 text-green-800 px-2 py-1 rounded-sm font-medium flex items-center">
             <span [innerHTML]="iconeVotou"></span>
             Você votou: {{ usr.voto }}
           </span>
@@ -15,7 +15,7 @@
         <!-- Participante que ainda não votou -->
         @if (!votosRevelados() && usr.tipo === 'participante' && !usr.voto) {
           <span
-            class="bg-yellow-100 text-yellow-800 px-2 py-1 rounded font-medium flex items-center">
+            class="bg-yellow-100 text-yellow-800 px-2 py-1 rounded-sm font-medium flex items-center">
             <span [innerHTML]="iconeAguardando"></span>
             Aguardando seu voto...
           </span>
@@ -23,14 +23,14 @@
         <!-- Espectador -->
         @if (!votosRevelados() && usr.tipo === 'espectador') {
           <span
-            class="bg-blue-100 text-blue-800 px-2 py-1 rounded font-medium flex items-center">
+            class="bg-blue-100 text-blue-800 px-2 py-1 rounded-sm font-medium flex items-center">
             <span [innerHTML]="iconeEspectador"></span>
             Modo espectador
           </span>
         }
         <!-- Votos revelados -->
         @if (votosRevelados()) {
-          <span class="bg-green-100 text-green-800 px-2 py-1 rounded font-medium flex items-center">
+          <span class="bg-green-100 text-green-800 px-2 py-1 rounded-sm font-medium flex items-center">
             <span [innerHTML]="iconeResultados"></span>
             Resultados revelados
           </span>

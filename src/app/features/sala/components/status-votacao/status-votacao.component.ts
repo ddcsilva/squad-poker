@@ -1,4 +1,4 @@
-import { Component, inject, input } from '@angular/core';
+import { Component, inject, input, ChangeDetectionStrategy } from '@angular/core';
 
 import { Usuario } from '../../../../core/models/usuario.model';
 import { SafeHtml } from '@angular/platform-browser';
@@ -7,6 +7,7 @@ import { IconesService } from '../../../../core/services/icones.service';
 @Component({
     selector: 'app-status-votacao',
     imports: [],
+    changeDetection: ChangeDetectionStrategy.Eager,
     templateUrl: './status-votacao.component.html'
 })
 export class StatusVotacaoComponent {

@@ -1,4 +1,4 @@
-import { Component, inject, input, output } from '@angular/core';
+import { Component, inject, input, output, ChangeDetectionStrategy } from '@angular/core';
 import { NgClass } from '@angular/common';
 import { Usuario } from '../../../../core/models/usuario.model';
 import { SafeHtml } from '@angular/platform-browser';
@@ -8,6 +8,7 @@ import { VotoValidators } from '../../../../core/validators/voto.validators';
 @Component({
     selector: 'app-resultado-votacao',
     imports: [NgClass],
+    changeDetection: ChangeDetectionStrategy.Eager,
     templateUrl: './resultado-votacao.component.html'
 })
 export class ResultadoVotacaoComponent {

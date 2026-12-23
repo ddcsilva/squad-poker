@@ -1,4 +1,4 @@
-import { Component, inject, input, output } from '@angular/core';
+import { Component, inject, input, output, ChangeDetectionStrategy } from '@angular/core';
 import { NgClass } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { SafeHtml } from '@angular/platform-browser';
@@ -8,6 +8,7 @@ import { IconesService } from '../../../../core/services/icones.service';
 @Component({
     selector: 'app-sala-botoes-acao',
     imports: [NgClass, FormsModule, ModalComponent],
+    changeDetection: ChangeDetectionStrategy.Eager,
     templateUrl: './sala-botoes-acao.component.html'
 })
 export class SalaBotoesAcaoComponent {

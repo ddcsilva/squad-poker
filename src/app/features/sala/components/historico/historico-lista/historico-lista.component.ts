@@ -1,4 +1,4 @@
-import { Component, inject, input, output } from '@angular/core';
+import { Component, inject, input, output, ChangeDetectionStrategy } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HistoricoRodada } from '../../../../../core/models/sala.model';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
@@ -7,6 +7,7 @@ import { IconesService } from '../../../../../core/services/icones.service';
 @Component({
     selector: 'app-historico-lista',
     imports: [DatePipe],
+    changeDetection: ChangeDetectionStrategy.Eager,
     templateUrl: './historico-lista.component.html'
 })
 export class HistoricoListaComponent {

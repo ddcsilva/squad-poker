@@ -1,7 +1,7 @@
 <div class="min-h-screen bg-gray-50 flex items-center justify-center p-4">
   <div class="bg-white rounded-xl shadow-lg w-full max-w-md overflow-hidden">
     <!-- Cabeçalho -->
-    <div class="text-center p-6 bg-gradient-to-r from-poker-light to-white">
+    <div class="text-center p-6 bg-linear-to-r from-poker-light to-white">
       <h1 class="text-3xl font-bold text-poker-blue">♠️ Squad Poker</h1>
       <p class="text-gray-600 mt-1">Planning poker simplificado</p>
     </div>
@@ -9,7 +9,7 @@
     <!-- Mensagem de erro -->
     @if (erroMensagem()) {
       <div
-        class="mx-6 mt-4 bg-red-100 border-l-4 border-red-500 text-red-700 p-4 rounded animate-fade-in"
+        class="mx-6 mt-4 bg-red-100 border-l-4 border-red-500 text-red-700 p-4 rounded-sm animate-fade-in"
         role="alert">
         <p>{{ erroMensagem() }}</p>
       </div>

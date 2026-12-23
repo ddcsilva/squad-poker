@@ -4,7 +4,7 @@
       <button
         class="px-4 py-2 rounded-md transition-colors text-sm"
         [class.bg-white]="!mostrandoHistorico()"
-        [class.shadow-sm]="!mostrandoHistorico()"
+        [class.shadow-xs]="!mostrandoHistorico()"
         [class.text-poker-blue]="!mostrandoHistorico()"
         [class.font-medium]="!mostrandoHistorico()"
         (click)="alternarVisualizacao.emit(false)">
@@ -13,7 +13,7 @@
       <button
         class="px-4 py-2 rounded-md transition-colors text-sm"
         [class.bg-white]="mostrandoHistorico()"
-        [class.shadow-sm]="mostrandoHistorico()"
+        [class.shadow-xs]="mostrandoHistorico()"
         [class.text-poker-blue]="mostrandoHistorico()"
         [class.font-medium]="mostrandoHistorico()"
         (click)="alternarVisualizacao.emit(true)">

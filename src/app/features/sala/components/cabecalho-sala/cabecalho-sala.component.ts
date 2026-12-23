@@ -1,4 +1,4 @@
-import { Component, input, output } from '@angular/core';
+import { Component, input, output, ChangeDetectionStrategy } from '@angular/core';
 import { NgClass } from '@angular/common';
 import { Usuario } from '../../../../core/models/usuario.model';
 import { ConfirmacaoModalComponent } from '../../../../shared/components/confirmacao-modal/confirmacao-modal.component';
@@ -6,6 +6,7 @@ import { ConfirmacaoModalComponent } from '../../../../shared/components/confirm
 @Component({
     selector: 'app-cabecalho-sala',
     imports: [NgClass, ConfirmacaoModalComponent],
+    changeDetection: ChangeDetectionStrategy.Eager,
     templateUrl: './cabecalho-sala.component.html'
 })
 export class CabecalhoSalaComponent {

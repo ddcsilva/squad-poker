@@ -1,7 +1,6 @@
-import { Component, inject, input, output } from '@angular/core';
+import { Component, inject, input, output, ChangeDetectionStrategy } from '@angular/core';
 import { NgClass } from '@angular/common';
 import { Usuario } from '../../../../core/models/usuario.model';
-import { trigger, transition, style, animate } from '@angular/animations';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { IconesService } from '../../../../core/services/icones.service';
 
@@ -9,15 +8,7 @@ import { IconesService } from '../../../../core/services/icones.service';
     selector: 'app-jogadores-lista',
     imports: [NgClass],
     templateUrl: './jogadores-lista.component.html',
-    animations: [
-        trigger('jogadorAnimacao', [
-            transition(':enter', [
-                style({ opacity: '0', transform: 'translateY(8px)' }),
-                animate('200ms ease-out', style({ opacity: '1', transform: 'translateY(0)' })),
-            ]),
-            transition(':leave', [animate('150ms ease-in', style({ opacity: '0', transform: 'translateY(8px)' }))]),
-        ]),
-    ]
+    changeDetection: ChangeDetectionStrategy.Eager
 })
 export class JogadoresListaComponent {
   private iconesService = inject(IconesService);

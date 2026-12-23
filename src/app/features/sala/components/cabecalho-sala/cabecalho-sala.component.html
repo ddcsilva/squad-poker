@@ -1,4 +1,4 @@
-<div class="w-full bg-gradient-to-r from-poker-light to-white border-b p-2 sm:p-4">
+<div class="w-full bg-linear-to-r from-poker-light to-white border-b p-2 sm:p-4">
   <!-- Container principal com flex-col no mobile e row no desktop -->
   <div class="flex flex-col sm:flex-row items-center sm:items-start gap-3 sm:gap-0">
     <!-- Grupo da esquerda: Logo + Copiar -->
@@ -6,7 +6,7 @@
       <span class="font-bold text-poker-blue text-lg sm:text-2xl">♠️ Squad Poker</span>
       <button
         (click)="aoCopiarCodigo()"
-        class="flex items-center gap-1 mt-1 px-2 py-1 text-xs text-poker-blue hover:bg-blue-50 rounded transition-colors"
+        class="flex items-center gap-1 mt-1 px-2 py-1 text-xs text-poker-blue hover:bg-blue-50 rounded-sm transition-colors"
         aria-label="Copiar código da sala">
         <span class="text-sm">📋</span>
         <span class="opacity-75">Copiar ID da sala</span>
@@ -40,7 +40,7 @@
         <div class="flex items-center">
           <div
             [style.background-color]="usr.cor"
-            class="w-7 h-7 rounded-full flex items-center justify-center text-white font-bold text-sm shadow-sm">
+            class="w-7 h-7 rounded-full flex items-center justify-center text-white font-bold text-sm shadow-xs">
             {{ obterInicialNome(usr.nome) }}
           </div>
         </div>
