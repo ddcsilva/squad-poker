@@ -66,7 +66,7 @@ export class FirestoreSalaRepository implements SalaRepository {
   }
 
   criar(codigo: string, descricao: string, dono: Identificacao): Promise<void> {
-    return traduzirErros(() =>
+    return comServidor(() =>
       runTransaction(this.firestore, async transacao => {
         transacao.set(this.refSala(codigo), {
           donoId: dono.id,
@@ -83,7 +83,7 @@ export class FirestoreSalaRepository implements SalaRepository {
   }
 
   entrar(codigo: string, pessoa: Identificacao): Promise<void> {
-    return traduzirErros(async () => {
+    return comServidor(async () => {
       const presentes = await getDocs(collection(this.refSala(codigo), 'participantes'));
       const cores = presentes.docs.map(participante => participante.data()['cor']);
       const ref = this.refParticipante(codigo, pessoa.id);
@@ -100,7 +100,7 @@ export class FirestoreSalaRepository implements SalaRepository {
   }
 
   removerParticipante(codigo: string, id: string): Promise<void> {
-    return traduzirErros(() =>
+    return comServidor(() =>
       this.alterar(codigo, async transacao => {
         transacao.delete(this.refParticipante(codigo, id));
       })
@@ -150,7 +150,7 @@ export class FirestoreSalaRepository implements SalaRepository {
   }
 
   encerrar(codigo: string, resultado: ResultadoDaRodada | undefined): Promise<void> {
-    return traduzirErros(() =>
+    return comServidor(() =>
       this.alterar(codigo, async (transacao, ref, sala) => {
         if (resultado && sala.status === 'revelada') this.arquivar(transacao, ref, sala, resultado);
         transacao.update(ref, { status: 'encerrada' });
@@ -164,7 +164,7 @@ export class FirestoreSalaRepository implements SalaRepository {
     status: Sala['status'],
     acao: (transacao: Transaction, ref: DocumentReference, sala: Sala) => void
   ): Promise<void> {
-    return traduzirErros(() =>
+    return comServidor(() =>
       this.alterar(codigo, async (transacao, ref, sala) => {
         if (sala.status === status) acao(transacao, ref, sala);
       })
@@ -265,6 +265,13 @@ function lerRodada(documento: DocumentSnapshot): Rodada {
     votos: dados['votos'] as VotoDaRodada[],
     encerradaEm: (dados['encerradaEm'] as Timestamp).toDate(),
   };
+}
+
+/** Para o que depende de resposta do servidor. Sem internet, avisa na hora em vez de insistir por vários segundos. */
+async function comServidor<T>(acao: () => Promise<T>): Promise<T> {
+  if (!navigator.onLine)
+    throw new OperacaoInvalidaError('Você está sem internet. Tente de novo quando a conexão voltar.');
+  return traduzirErros(acao);
 }
 
 async function traduzirErros<T>(acao: () => Promise<T>): Promise<T> {

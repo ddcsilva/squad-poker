@@ -30,8 +30,8 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "1MB",
-                  "maximumError": "2MB"
+                  "maximumWarning": "400kB",
+                  "maximumError": "500kB"
                 },
                 {
                   "type": "anyComponentStyle",
@@ -46,7 +46,13 @@
                 }
               ],
               "outputHashing": "all",
-              "serviceWorker": "ngsw-config.json"
+              "serviceWorker": "ngsw-config.json",
+              "security": {
+                "autoCsp": true
+              }
+            },
+            "emuladores": {
+              "fileReplacements": []
             },
             "development": {
               "optimization": false,
@@ -73,7 +79,9 @@
         },
         "test": {
           "builder": "@angular/build:unit-test",
-          "options": { "setupFiles": ["src/testes/preparo.ts"] }
+          "options": {
+            "setupFiles": ["src/testes/preparo.ts"]
+          }
         }
       }
     }

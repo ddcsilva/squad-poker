@@ -39,10 +39,15 @@
           </div>
         }
         @default {
-          <p class="px-6 py-16 text-center text-texto-suave" role="status">
-            <app-icone nome="carregando" class="animate-spin text-marca-texto" />
-            Abrindo a sala…
-          </p>
+          <div class="px-6 py-16 text-center text-texto-suave" role="status">
+            <p>
+              <app-icone nome="carregando" class="animate-spin text-marca-texto" />
+              Abrindo a sala…
+            </p>
+            @defer (on timer(8s)) {
+              <p class="mt-2">Está demorando mais que o normal. Confira sua conexão.</p>
+            }
+          </div>
         }
       }
     </main>

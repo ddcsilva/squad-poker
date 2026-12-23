@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <style>
+    path {
+      fill: #3f51b5;
+    }
+    @media (prefers-color-scheme: dark) {
+      path {
+        fill: #b1bbf7;
+      }
+    }
+  </style>
+  <path
+    transform="translate(256 256) scale(1.34) translate(-253.5 -256.5)"
+    d="M215 97a50 50 0 0 1 77 0l123 145.3a76 76 0 0 1-59 124.7c-44 0-70-30-76-62v42c0 28 20 47 47 47h2.5a20.5 20.5 0 0 1 0 41h-151a20.5 20.5 0 0 1 0-41h2.5c27 0 47-19 47-47v-42c-6 32-33 62-77 62a76 76 0 0 1-59-124.7z" />
+</svg>

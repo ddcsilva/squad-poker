@@ -3,6 +3,7 @@ import { form, FormField, FormRoot, hidden, TreeValidationResult } from '@angula
 import { Router, RouterLink } from '@angular/router';
 import { Armazenamento } from '@core/armazenamento/armazenamento';
 import { mensagemDoErro } from '@core/erros/erro-amigavel';
+import { Instalacao } from '@core/pwa/instalacao';
 import { BotaoTema } from '@core/tema/botao-tema';
 import { formatarCodigoSala, normalizarCodigoSala } from '@domain/sala/codigo-sala';
 import { SalaEncerradaError, SalaNaoEncontradaError } from '@domain/sala/sala-errors';
@@ -28,6 +29,7 @@ interface DadosEntrada {
   templateUrl: './entrada.html',
 })
 export class Entrada {
+  protected readonly instalacao = inject(Instalacao);
   private readonly router = inject(Router);
   private readonly avisos = inject(Avisos);
   private readonly armazenamento = inject(Armazenamento);

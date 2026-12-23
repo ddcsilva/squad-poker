@@ -9,6 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Conexao } from '@core/pwa/conexao';
 import { StatusSala } from '@domain/sala/sala.model';
 import { cartaPorExtenso, descreverApuracao } from '@domain/sala/votacao';
 import { recuperarFoco } from '@shared/foco/recuperar-foco';
@@ -39,6 +40,7 @@ import { Baralho } from './baralho';
 })
 export class Votacao {
   protected readonly store = inject(SalaStore);
+  private readonly conexao = inject(Conexao);
   private readonly confirmacoes = inject(Confirmacoes);
   private readonly titulo = viewChild<ElementRef<HTMLElement>>('titulo');
 
@@ -51,7 +53,9 @@ export class Votacao {
   protected readonly orientacao = computed(() => {
     if (this.store.eu()?.tipo !== 'participante') return 'Você acompanha como espectador';
     const voto = this.store.meuVoto();
-    return voto ? `Seu voto: ${cartaPorExtenso(voto)}` : 'Escolha uma carta';
+    if (!voto) return 'Escolha uma carta';
+    const envio = this.conexao.online() ? '' : '. Será enviado quando a internet voltar.';
+    return `Seu voto: ${cartaPorExtenso(voto)}${envio}`;
   });
 
   /** Lido em voz alta pelos leitores de tela a cada mudança. */

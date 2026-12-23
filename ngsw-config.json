@@ -6,27 +6,23 @@
       "name": "app",
       "installMode": "prefetch",
       "resources": {
-        "files": ["/favicon.ico", "/index.csr.html", "/index.html", "/manifest.webmanifest", "/*.css", "/*.js"]
+        "files": [
+          "/index.html",
+          "/manifest.webmanifest",
+          "/favicon.ico",
+          "/favicon.svg",
+          "/*.css",
+          "/*.js",
+          "/media/rubik-latin-wght-normal-*.woff2"
+        ]
       }
     },
     {
-      "name": "assets",
+      "name": "sob-demanda",
       "installMode": "lazy",
       "updateMode": "prefetch",
       "resources": {
-        "files": ["/**/*.(svg|cur|jpg|jpeg|png|apng|webp|avif|gif|otf|ttf|woff|woff2)"]
-      }
-    }
-  ],
-  "dataGroups": [
-    {
-      "name": "firebase-api",
-      "urls": ["https://*.firebaseio.com/**", "https://*.googleapis.com/**"],
-      "cacheConfig": {
-        "maxSize": 50,
-        "maxAge": "1h",
-        "timeout": "5s",
-        "strategy": "freshness"
+        "files": ["/icons/**", "/media/**"]
       }
     }
   ]

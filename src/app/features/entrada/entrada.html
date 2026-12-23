@@ -67,5 +67,13 @@
     </form>
   </main>
 
-  <footer class="py-4 text-center text-sm text-texto-suave">Desenvolvido por Danilo Silva</footer>
+  <footer class="py-4 text-center text-sm text-texto-suave">
+    @if (instalacao.disponivel()) {
+      <button appBotao="discreto" type="button" class="mb-2" (click)="instalacao.instalar()">
+        <app-icone nome="baixar" />
+        Instalar o app
+      </button>
+    }
+    <p>Desenvolvido por Danilo Silva</p>
+  </footer>
 </div>

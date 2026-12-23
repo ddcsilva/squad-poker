@@ -2,12 +2,13 @@
 <html lang="pt-BR">
   <head>
     <meta charset="utf-8" />
-    <title>SquadPoker</title>
+    <title>Squad Poker</title>
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" type="image/x-icon" href="favicon.ico" />
-    <link rel="manifest" href="manifest.webmanifest" />
-
+    <meta
+      name="description"
+      content="Planning poker simples para times ágeis: crie uma sala, envie o convite e estimem juntos, sem cadastro." />
+    <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#e8eaf6" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#282e55" media="(prefers-color-scheme: dark)" />
     <script>
@@ -18,13 +19,18 @@
       } catch {}
     </script>
 
-    <!-- iOS ESPECÍFICO -->
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="Squad Poker" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="favicon.ico" sizes="48x48" />
+    <link rel="icon" href="favicon.svg" sizes="any" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
 
-    <!-- ICONE APPLE -->
-    <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
+    <!-- Prévia do convite em mensagens -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Squad Poker" />
+    <meta property="og:title" content="Squad Poker" />
+    <meta property="og:description" content="Entre na sala e estime com o time, sem cadastro." />
+    <meta property="og:image" content="https://squad-poker.web.app/icons/icon-512x512.png" />
+    <meta property="og:locale" content="pt_BR" />
   </head>
   <body>
     <app-root></app-root>

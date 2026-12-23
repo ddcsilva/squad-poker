@@ -50,6 +50,18 @@ describe('Sala', () => {
     expect(tela.texto).toContain('1 de 2 votaram');
   });
 
+  it('diz que o voto dado sem internet será enviado depois', async () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const { tela } = await abrirApp('bruno', `/sala/${CODIGO}`, repositorio);
+    await tela.clicar('8');
+    expect(tela.texto).toContain('Seu voto: 8. Será enviado quando a internet voltar.');
+
+    online.mockRestore();
+    window.dispatchEvent(new Event('online'));
+    await estabilizar();
+    expect(tela.texto).not.toContain('Será enviado');
+  });
+
   it('leva o foco ao resultado quando a carta em foco sai da tela', async () => {
     const { tela } = await abrirApp('bruno', `/sala/${CODIGO}`, repositorio);
     tela.botao('8').focus();
