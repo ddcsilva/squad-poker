@@ -53,10 +53,21 @@ export class SalaRepositoryFake implements SalaRepository {
   }
 
   async entrar(codigo: string, pessoa: Identificacao): Promise<void> {
-    this.alterar(codigo, ({ participantes }) => {
+    this.alterar(codigo, ({ sala, participantes, votos }) => {
       const existente = participantes.find(({ id }) => id === pessoa.id);
-      if (existente) Object.assign(existente, pessoa);
-      else participantes.push({ ...pessoa, cor: CORES[0], cicloVotado: 0, entrouEm: new Date() });
+      if (existente) {
+        Object.assign(existente, pessoa);
+        if (pessoa.tipo === 'espectador') {
+          existente.cicloVotado = 0;
+          const votosDoCiclo = votos.get(sala.ciclo);
+          if (sala.status === 'votando' && votosDoCiclo && pessoa.id in votosDoCiclo) {
+            const { [pessoa.id]: _, ...outros } = votosDoCiclo;
+            votos.set(sala.ciclo, outros);
+          }
+        }
+      } else {
+        participantes.push({ ...pessoa, cor: CORES[0], cicloVotado: 0, entrouEm: new Date() });
+      }
     });
   }
 
@@ -103,7 +114,7 @@ export class SalaRepositoryFake implements SalaRepository {
 
   async encerrar(codigo: string, resultado: ResultadoDaRodada | undefined): Promise<void> {
     this.alterar(codigo, ({ sala, rodadas }) => {
-      if (resultado) rodadas.push(arquivar(sala, resultado));
+      if (resultado && sala.status === 'revelada') rodadas.push(arquivar(sala, resultado));
       sala.status = 'encerrada';
     });
   }

@@ -17,7 +17,7 @@ export function limparTexto(texto: string): string {
 export function validarNome(texto: string): string | undefined {
   const nome = limparTexto(texto);
   if (!nome) return 'Digite seu nome.';
-  if (nome.length < LIMITES.nome.minimo) return `Use pelo menos ${LIMITES.nome.minimo} letras.`;
+  if (nome.length < LIMITES.nome.minimo) return `Use pelo menos ${LIMITES.nome.minimo} caracteres.`;
   if (nome.length > LIMITES.nome.maximo) return `Use no máximo ${LIMITES.nome.maximo} caracteres.`;
   return undefined;
 }
@@ -25,7 +25,7 @@ export function validarNome(texto: string): string | undefined {
 export function validarDescricao(texto: string): string | undefined {
   const descricao = limparTexto(texto);
   if (!descricao) return 'Descreva o que o time vai estimar.';
-  if (descricao.length < LIMITES.descricao.minimo) return `Use pelo menos ${LIMITES.descricao.minimo} letras.`;
+  if (descricao.length < LIMITES.descricao.minimo) return `Use pelo menos ${LIMITES.descricao.minimo} caracteres.`;
   if (descricao.length > LIMITES.descricao.maximo) return `Use no máximo ${LIMITES.descricao.maximo} caracteres.`;
   return undefined;
 }

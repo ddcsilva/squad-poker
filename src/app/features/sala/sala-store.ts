@@ -34,6 +34,8 @@ export class SalaStore {
   private readonly saindo = signal(false);
   private readonly pendentes = signal(0);
   private ultimaAcao: Promise<void> = Promise.resolve();
+  private ultimoVoto: Promise<void> = Promise.resolve();
+  private versaoVoto = 0;
 
   private readonly uid = resource({ loader: () => this.sessao.identificar() });
 
@@ -130,9 +132,17 @@ export class SalaStore {
   /** A escolhida pelo moderador ou, na falta dela, a sugerida pelos votos. */
   readonly pontuacao = computed(() => this.sala()?.pontuacaoFinal || this.apuracao().sugestao);
   readonly votosCarregados = computed(() => this.votosRevelados.hasValue());
+  readonly erroVotos = computed(() => {
+    const erro = this.votosRevelados.error();
+    return erro ? mensagemDoErro(erro) : undefined;
+  });
 
   readonly rodadas = computed(() => valorDe(this.rodadasRemotas) ?? []);
   readonly rodadasCarregadas = computed(() => this.rodadasRemotas.hasValue());
+  readonly erroRodadas = computed(() => {
+    const erro = this.rodadasRemotas.error();
+    return erro ? mensagemDoErro(erro) : undefined;
+  });
 
   /** Verdadeiro enquanto uma ação do moderador ou a saída está sendo gravada. */
   readonly ocupado = computed(() => this.pendentes() > 0);
@@ -166,22 +176,36 @@ export class SalaStore {
     }
   }
 
+  recarregarVotos(): void {
+    if (this.votosRevelados.error()) this.votosRevelados.reload();
+  }
+
+  recarregarRodadas(): void {
+    if (this.rodadasRemotas.error()) this.rodadasRemotas.reload();
+  }
+
   /** Escolher a mesma carta de novo retira o voto. */
-  async votar(carta: string): Promise<void> {
+  votar(carta: string): Promise<void> {
     const votacao = this.votacao();
     const eu = this.eu();
-    if (!votacao || eu?.tipo !== 'participante') return;
+    if (!votacao || eu?.tipo !== 'participante') return Promise.resolve();
 
     const valor = this.meuVoto() === carta ? undefined : carta;
+    const versao = ++this.versaoVoto;
     this.escolha.set({ ciclo: votacao.ciclo, carta: valor });
     navigator.vibrate?.(valor ? 50 : 30);
-    try {
-      await this.repositorio.votar(votacao.codigo, votacao.ciclo, eu.id, valor);
-    } catch (erro) {
-      // Volta a valer o voto que está gravado.
-      this.escolha.set(undefined);
-      this.avisarErro(erro);
-    }
+
+    // Enfileira votos para que cliques rápidos não gravem fora de ordem nem revertam uma escolha mais nova.
+    const envio = this.ultimoVoto.then(async () => {
+      try {
+        await this.repositorio.votar(votacao.codigo, votacao.ciclo, eu.id, valor);
+      } catch (erro) {
+        if (versao === this.versaoVoto) this.escolha.set(undefined);
+        this.avisarErro(erro);
+      }
+    });
+    this.ultimoVoto = envio;
+    return envio;
   }
 
   revelar(): Promise<boolean> {
@@ -207,7 +231,13 @@ export class SalaStore {
   }
 
   encerrar(): Promise<boolean> {
-    return this.executar(codigo => this.repositorio.encerrar(codigo, this.resultado()));
+    return this.executar(codigo => {
+      const resultado = this.resultado();
+      if (this.sala()?.status === 'revelada' && !resultado) {
+        throw new OperacaoInvalidaError('Os votos ainda estão carregando. Tente de novo.');
+      }
+      return this.repositorio.encerrar(codigo, resultado);
+    });
   }
 
   removerParticipante(id: string): Promise<boolean> {

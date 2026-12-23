@@ -38,6 +38,32 @@ describe('PDF do histórico', () => {
     for (const linha of linhas) expect(pdf.setFontSize(12).getTextWidth(linha.slice(1, -1))).toBeLessThanOrEqual(170);
   });
 
+  it('lida com rodada sem votos e participante com nome sem caracteres latinos', () => {
+    const pdf = gerarPdf(
+      [
+        {
+          numero: 1,
+          descricao: 'Revisão geral',
+          pontuacaoFinal: '3',
+          votos: [],
+          encerradaEm: new Date(2026, 11, 23, 14, 30),
+        },
+        {
+          numero: 2,
+          descricao: 'Outra história',
+          pontuacaoFinal: '5',
+          votos: [{ participanteId: 'u1', nome: '山田', cor: '#1d6fb8', valor: '5' }],
+          encerradaEm: new Date(2026, 11, 23, 14, 35),
+        },
+      ],
+      SALA
+    );
+    const conteudo = pdf.output();
+    expect(conteudo).toContain('Nenhum voto registrado nesta rodada.');
+    expect(conteudo).toContain('Participante');
+    expect(conteudo).toContain('Total: 8 pts');
+  });
+
   function rodada(numero: number): Rodada {
     return {
       numero,

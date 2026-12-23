@@ -1,19 +1,33 @@
-<label class="block" title="Mudar a pontuação final">
-  <span class="carta-vira block rounded-xl">
-    <input
-      #entrada
-      type="text"
-      inputmode="decimal"
-      autocomplete="off"
-      maxlength="6"
-      placeholder="–"
-      class="aspect-5/7 w-full rounded-xl bg-marca text-center font-medium text-white tabular-nums placeholder:text-white"
-      [class]="texto().length > 2 ? 'text-3xl' : 'text-5xl'"
-      [value]="texto()"
-      [attr.aria-invalid]="invalida() || null"
-      [attr.aria-describedby]="invalida() ? 'erro-pontuacao' : null"
-      (change)="salvar(entrada.value)" />
-    <app-icone nome="lapis" class="pointer-events-none absolute end-2.5 top-2.5 text-white" />
+<label class="group block cursor-text" title="Mudar a pontuação final">
+  <span class="block" [class]="consenso() ? 'consenso-pulso' : ''">
+    <span class="[container-type:inline-size] carta-vira relative block rounded-xl shadow-md shadow-marca/25">
+      <input
+        #entrada
+        type="text"
+        inputmode="decimal"
+        autocomplete="off"
+        maxlength="6"
+        placeholder="–"
+        class="aspect-5/7 w-full rounded-xl border border-marca-forte bg-linear-to-b from-marca to-marca-forte text-center font-semibold text-white tabular-nums transition-[filter,box-shadow] group-hover:brightness-105 placeholder:text-white/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-texto"
+        [class]="texto().length > 2 ? 'text-[30cqi]' : 'text-[44cqi]'"
+        [value]="texto()"
+        [attr.aria-invalid]="invalida() || null"
+        [attr.aria-describedby]="invalida() ? 'erro-pontuacao' : null"
+        (input)="digitar(entrada.value)"
+        (keydown.enter)="entrada.blur()"
+        (change)="salvar(entrada.value)" />
+      <span
+        aria-hidden="true"
+        class="pointer-events-none absolute inset-[6px] rounded-[calc(var(--radius-xl)-5px)] border border-white/25 transition-colors group-hover:border-white/40"></span>
+      <app-icone
+        nome="espada"
+        aria-hidden="true"
+        class="pointer-events-none absolute top-[11cqi] left-[12cqi] text-[13cqi] text-white opacity-70" />
+      <app-icone
+        nome="lapis"
+        aria-hidden="true"
+        class="pointer-events-none absolute end-3 top-3 text-sm text-white/90 transition-transform group-hover:scale-110" />
+    </span>
   </span>
   <span class="mt-2 block text-center text-sm font-medium">Pontuação final</span>
 </label>

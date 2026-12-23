@@ -41,7 +41,10 @@ export class Entrada {
 
   private readonly dados = linkedSignal<string, DadosEntrada>({
     source: () => formatarCodigoSala(normalizarCodigoSala(this.sala() ?? '')),
-    computation: (codigo, anterior) => ({ ...(anterior?.value ?? this.dadosIniciais()), codigo }),
+    computation: (codigo, anterior) => ({
+      ...(anterior?.value ?? this.dadosIniciais()),
+      codigo: codigo || anterior?.value.codigo || '',
+    }),
   });
 
   protected readonly formulario = form(

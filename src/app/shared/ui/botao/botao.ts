@@ -6,7 +6,7 @@ const VARIANTES = {
   secundario: 'border border-contorno hover:bg-nevoa',
   discreto: 'text-marca-texto hover:bg-marca/10',
   perigo: 'bg-perigo text-white hover:bg-perigo-forte',
-  'perigo-discreto': 'text-perigo-texto hover:bg-marca/10',
+  'perigo-discreto': 'text-perigo-texto hover:bg-perigo/10',
 };
 
 /**
@@ -38,7 +38,7 @@ export class Botao {
   protected readonly inativo = computed(() => this.disabled() || this.ocupado());
   protected readonly classes = computed(
     () =>
-      'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 font-medium transition-colors aria-disabled:pointer-events-none aria-disabled:opacity-60 ' +
+      'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 font-medium transition-[color,background-color,border-color,transform] active:scale-[0.98] aria-disabled:pointer-events-none aria-disabled:opacity-60 aria-disabled:active:scale-100 ' +
       VARIANTES[this.appBotao() || 'primario']
   );
 

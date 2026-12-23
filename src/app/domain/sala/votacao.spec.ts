@@ -1,4 +1,4 @@
-import { apurar, descreverApuracao } from './votacao';
+import { apurar, descreverApuracao, ehConsenso, somarPontuacoes } from './votacao';
 
 describe('apurar', () => {
   it('sugere a carta mais votada', () => {
@@ -45,5 +45,33 @@ describe('descreverApuracao', () => {
     [['3', '8', '☕'], 'Empate entre 3, 8 e café. Vale conversar e votar de novo.'],
   ])('resume %j', (votos, frase) => {
     expect(descreverApuracao(apurar(votos))).toBe(frase);
+  });
+});
+
+describe('ehConsenso', () => {
+  it('reconhece consenso apenas com 2 ou mais votos iguais', () => {
+    expect(ehConsenso(apurar([]))).toBe(false);
+    expect(ehConsenso(apurar(['5']))).toBe(false);
+    expect(ehConsenso(apurar(['5', '8']))).toBe(false);
+    expect(ehConsenso(apurar(['5', '5']))).toBe(true);
+    expect(ehConsenso(apurar(['☕', '☕']))).toBe(true);
+  });
+});
+
+describe('somarPontuacoes', () => {
+  it('soma valores numéricos com vírgula ou ponto e ignora cartas especiais', () => {
+    expect(somarPontuacoes(['5', '1,5', '2.5', '?', '☕', ''])).toEqual({
+      total: 9,
+      consideradas: 3,
+      formatado: '9',
+    });
+  });
+
+  it('evita erro de ponto flutuante e formata em pt-BR', () => {
+    expect(somarPontuacoes(['0,1', '0,2', '10,25'])).toEqual({
+      total: 10.55,
+      consideradas: 3,
+      formatado: '10,55',
+    });
   });
 });

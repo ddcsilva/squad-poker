@@ -1,13 +1,14 @@
 import { Component, computed, input } from '@angular/core';
 import { VotoDaRodada } from '@domain/sala/sala.model';
-import { apurar, descreverApuracao } from '@domain/sala/votacao';
+import { apurar, descreverApuracao, ehConsenso } from '@domain/sala/votacao';
 import { CartaPoker } from '@shared/ui/carta-poker/carta-poker';
 import { ValorCarta } from '@shared/ui/carta-poker/valor-carta';
+import { Icone } from '@shared/ui/icone/icone';
 
 /** Resumo, distribuição e cartas de uma votação. A pontuação final entra como conteúdo. */
 @Component({
   selector: 'app-resultado-votacao',
-  imports: [CartaPoker, ValorCarta],
+  imports: [CartaPoker, Icone, ValorCarta],
   templateUrl: './resultado-votacao.html',
 })
 export class ResultadoVotacao {
@@ -16,6 +17,7 @@ export class ResultadoVotacao {
   private readonly apuracao = computed(() => apurar(this.votos().map(({ valor }) => valor)));
   protected readonly maisVotadas = computed(() => this.apuracao().maisVotadas);
   protected readonly resumo = computed(() => descreverApuracao(this.apuracao()));
+  protected readonly consenso = computed(() => ehConsenso(this.apuracao()));
 
   protected readonly atrasoDoResumo = computed(() => this.atrasoDaCarta(this.votos().length + 4));
 

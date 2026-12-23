@@ -1,7 +1,9 @@
 <div class="mx-auto flex min-h-dvh max-w-md flex-col justify-center sm:p-4">
-  <main tabindex="-1" class="flex-1 overflow-hidden border-borda bg-superficie sm:flex-none sm:rounded-2xl sm:border">
+  <main
+    tabindex="-1"
+    class="flex-1 overflow-hidden border-borda bg-superficie sm:flex-none sm:rounded-2xl sm:border sm:shadow-sm">
     <header class="relative bg-nevoa px-6 py-8 text-center">
-      <h1 class="text-3xl font-medium text-marca-texto">
+      <h1 class="text-3xl font-medium tracking-tight text-marca-texto" translate="no">
         <app-icone nome="espada" />
         Squad Poker
       </h1>
@@ -11,13 +13,13 @@
 
     <nav class="grid grid-cols-2 border-b border-borda" aria-label="Criar ou entrar">
       <a
-        class="border-b-2 border-transparent py-3 text-center font-medium text-texto-suave hover:bg-nevoa aria-[current]:border-marca-texto aria-[current]:text-marca-texto"
+        class="border-b-2 border-transparent py-3 text-center font-medium text-texto-suave transition-colors hover:bg-nevoa/60 aria-[current]:border-marca-texto aria-[current]:text-marca-texto"
         routerLink="/"
         [attr.aria-current]="entrando() ? null : 'page'">
         Criar sala
       </a>
       <a
-        class="border-b-2 border-transparent py-3 text-center font-medium text-texto-suave hover:bg-nevoa aria-[current]:border-marca-texto aria-[current]:text-marca-texto"
+        class="border-b-2 border-transparent py-3 text-center font-medium text-texto-suave transition-colors hover:bg-nevoa/60 aria-[current]:border-marca-texto aria-[current]:text-marca-texto"
         routerLink="/"
         [queryParams]="{ sala: sala() ?? '' }"
         [attr.aria-current]="entrando() ? 'page' : null">
@@ -36,14 +38,14 @@
         <legend class="mb-1.5 text-sm font-medium">Como você vai participar?</legend>
         <div class="grid grid-cols-2 gap-3">
           <label
-            class="cursor-pointer rounded-lg border border-contorno p-3 text-center has-checked:border-marca-texto has-checked:bg-nevoa has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-marca-texto">
+            class="cursor-pointer rounded-lg border border-contorno p-3 text-center transition-colors hover:border-marca-texto/60 hover:bg-nevoa/40 has-checked:border-marca-texto has-checked:bg-nevoa has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-marca-texto">
             <input class="sr-only" type="radio" value="participante" [formField]="formulario.tipo" />
             <app-icone nome="cartas" class="text-2xl text-marca-texto" />
             <span class="mt-1 block font-medium">Participante</span>
             <span class="block text-sm text-texto-suave">Vota nas rodadas</span>
           </label>
           <label
-            class="cursor-pointer rounded-lg border border-contorno p-3 text-center has-checked:border-marca-texto has-checked:bg-nevoa has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-marca-texto">
+            class="cursor-pointer rounded-lg border border-contorno p-3 text-center transition-colors hover:border-marca-texto/60 hover:bg-nevoa/40 has-checked:border-marca-texto has-checked:bg-nevoa has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-marca-texto">
             <input class="sr-only" type="radio" value="espectador" [formField]="formulario.tipo" />
             <app-icone nome="olho" class="text-2xl text-marca-texto" />
             <span class="mt-1 block font-medium">Espectador</span>
@@ -53,7 +55,12 @@
       </fieldset>
 
       @if (entrando()) {
-        <app-campo-texto rotulo="Código da sala" exemplo="K7QM-2XPD" [formField]="formulario.codigo" />
+        <app-campo-texto
+          rotulo="Código da sala"
+          exemplo="K7QM-2XPD"
+          autocapitalize="characters"
+          [spellcheck]="false"
+          [formField]="formulario.codigo" />
       } @else {
         <app-campo-texto
           rotulo="O que o time vai estimar?"

@@ -42,7 +42,9 @@ service cloud.firestore {
           && (depois.status == 'votando'
             ? antes.status == 'revelada'
               && depois.ciclo == antes.ciclo + 1
+              && depois.pontuacaoFinal == ''
               && depois.rodada in [antes.rodada, antes.rodada + 1]
+              && (depois.rodada == antes.rodada ? depois.descricao == antes.descricao : true)
             : depois.ciclo == antes.ciclo
               && depois.rodada == antes.rodada
               && depois.descricao == antes.descricao);

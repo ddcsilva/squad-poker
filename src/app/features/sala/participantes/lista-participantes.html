@@ -4,9 +4,9 @@
     <span class="font-normal text-texto-suave">{{ participantes().length }}</span>
   </h2>
 
-  <ul class="mt-2">
+  <ul class="mt-2 space-y-0.5">
     @for (participante of participantes(); track participante.id) {
-      <li class="flex min-h-14 items-center gap-3">
+      <li class="group -mx-2 flex min-h-14 items-center gap-3 rounded-lg px-2 transition-colors hover:bg-nevoa/40">
         <app-avatar [nome]="participante.nome" [cor]="participante.cor" />
         <div class="min-w-0 flex-1">
           <p class="flex items-center gap-1.5">
@@ -20,7 +20,10 @@
             }
           </p>
           @if (participante.tipo === 'espectador') {
-            <p class="text-sm text-texto-suave">Espectador</p>
+            <p class="flex items-center gap-1 text-sm text-texto-suave">
+              <app-icone nome="olho" />
+              Espectador
+            </p>
           } @else if (mostrarVotos() && participante.votou) {
             <p class="text-sm text-sucesso">
               <app-icone nome="certo" />
@@ -33,7 +36,8 @@
         @if (podeRemover() && !participante.dono) {
           <button
             type="button"
-            class="grid size-11 place-items-center rounded-lg text-texto-suave hover:bg-nevoa hover:text-perigo-texto"
+            class="grid size-11 place-items-center rounded-lg text-texto-suave transition-[opacity,background-color,color] hover:bg-perigo/10 hover:text-perigo-texto focus-visible:opacity-100 md:opacity-50 md:group-hover:opacity-100"
+            [title]="'Remover ' + participante.nome"
             [attr.aria-label]="'Remover ' + participante.nome"
             (click)="remover.emit(participante)">
             <app-icone nome="fechar" />

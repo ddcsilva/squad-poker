@@ -1,4 +1,4 @@
-import { Component, computed, DOCUMENT, inject } from '@angular/core';
+import { Component, computed, DestroyRef, DOCUMENT, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { BotaoTema } from '@core/tema/botao-tema';
 import { formatarCodigoSala } from '@domain/sala/codigo-sala';
@@ -22,12 +22,26 @@ export class CabecalhoSala {
   private readonly router = inject(Router);
 
   protected readonly codigo = computed(() => formatarCodigoSala(this.store.sala()?.codigo ?? ''));
+  protected readonly encerrada = computed(() => this.store.sala()?.status === 'encerrada');
+  protected readonly copiado = signal(false);
+  private timerCopiado?: ReturnType<typeof setTimeout>;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.timerCopiado));
+  }
 
   protected async copiarConvite(): Promise<void> {
     const link = new URL(`sala/${this.codigo()}`, this.document.baseURI).href;
     try {
       await navigator.clipboard.writeText(link);
-      this.avisos.mostrar('Convite copiado. Envie o link para o time.');
+      this.copiado.set(true);
+      clearTimeout(this.timerCopiado);
+      this.timerCopiado = setTimeout(() => this.copiado.set(false), 2000);
+      this.avisos.mostrar(
+        this.encerrada()
+          ? 'Link da sala copiado. O histórico continua disponível.'
+          : 'Convite copiado. Envie o link para o time.'
+      );
     } catch {
       this.avisos.mostrar(`O navegador não deixou copiar. O convite é ${link}`, { duracao: 0 });
     }

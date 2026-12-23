@@ -1,4 +1,4 @@
-import { computed, DOCUMENT, effect, inject, Service, signal } from '@angular/core';
+import { computed, DestroyRef, DOCUMENT, effect, inject, Service, signal } from '@angular/core';
 import { Armazenamento } from '@core/armazenamento/armazenamento';
 
 type NomeTema = 'claro' | 'escuro';
@@ -22,6 +22,7 @@ export class Tema {
     const acompanhar = () => this.doSistema.set(sistemaEscuro.matches ? 'escuro' : 'claro');
     acompanhar();
     sistemaEscuro.addEventListener('change', acompanhar);
+    inject(DestroyRef).onDestroy(() => sistemaEscuro.removeEventListener('change', acompanhar));
 
     effect(() => {
       // index.html aplica o mesmo atributo antes da primeira pintura.
@@ -37,8 +38,10 @@ export class Tema {
   /** Escolher o mesmo tema do sistema volta a acompanhá-lo. */
   alternar(): void {
     const novo = this.atual() === 'claro' ? 'escuro' : 'claro';
-    this.escolhido.set(novo === this.doSistema() ? undefined : novo);
-    this.armazenamento.gravar('tema', this.escolhido() ?? '');
+    const escolhido = novo === this.doSistema() ? undefined : novo;
+    this.escolhido.set(escolhido);
+    if (escolhido) this.armazenamento.gravar('tema', escolhido);
+    else this.armazenamento.remover('tema');
   }
 
   private lerEscolha(): NomeTema | undefined {

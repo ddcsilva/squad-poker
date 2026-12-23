@@ -18,6 +18,9 @@ export class CampoTexto implements FormValueControl<string> {
   readonly exemplo = input('');
   /** O que o navegador pode preencher sozinho, como em autocomplete. */
   readonly preenchimento = input('off');
+  readonly autocapitalize = input<string | null>(null);
+  readonly spellcheck = input<boolean | null>(null);
+  readonly maxlength = input<number | null>(null);
 
   protected readonly id = `campo-${quantidade++}`;
   /** O campo só é tocado no envio, então ninguém vê erro antes de terminar de preencher. */

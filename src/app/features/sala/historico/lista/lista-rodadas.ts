@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { somarPontuacoes } from '@domain/sala/votacao';
 import { Avisos } from '@shared/ui/avisos/avisos';
 import { Botao } from '@shared/ui/botao/botao';
 import { CartaPoker } from '@shared/ui/carta-poker/carta-poker';
@@ -17,6 +18,12 @@ export class ListaRodadas {
   private readonly avisos = inject(Avisos);
 
   protected readonly recentes = computed(() => [...this.store.rodadas()].reverse());
+  protected readonly resumoTotal = computed(() => {
+    const rodadas = this.store.rodadas();
+    const { consideradas, formatado } = somarPontuacoes(rodadas.map(rodada => rodada.pontuacaoFinal));
+    const qtd = `${rodadas.length} ${rodadas.length === 1 ? 'rodada' : 'rodadas'}`;
+    return consideradas > 0 ? `${qtd} • ${formatado} pts no total` : qtd;
+  });
   protected readonly exportando = signal(false);
 
   protected async exportar(): Promise<void> {

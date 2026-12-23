@@ -16,8 +16,8 @@ Use em <https://squad-poker.web.app>.
 - Criar uma sala e convidar o time por link ou por um código de 8 caracteres.
 - Votar em tempo real ou acompanhar como espectador.
 - Revelar os votos quando o moderador decidir. Até lá, ninguém vê a carta dos outros.
-- Definir a pontuação final a partir da sugestão calculada com os votos.
-- Consultar as rodadas concluídas e exportá-las em PDF ou imagem.
+- Definir a pontuação final a partir da sugestão calculada com os votos, com destaque para consenso.
+- Consultar as rodadas concluídas (com total de pontos da sessão) e exportá-las em PDF ou imagem.
 - Instalar o app no celular ou no computador e escolher entre tema claro e escuro.
 
 ## 🚀 Como rodar
@@ -45,6 +45,7 @@ Cada navegador é uma pessoa, mesmo com várias abas abertas. Para votar com mai
 | `npm run e2e`           | Compila como em produção e testa em navegadores com Playwright             |
 | `npm run lint`          | Roda o ESLint e confere os tipos dos testes                                |
 | `npm run format`        | Formata os arquivos com Prettier                                           |
+| `npm run format:check`  | Confere a formatação dos arquivos sem alterá-los                           |
 | `npm run build`         | Gera o build de produção em `dist/` (exige a [configuração](#-publicação)) |
 | `npm run deploy:regras` | Publica `firestore.rules` no projeto `squad-poker` do Firebase             |
 

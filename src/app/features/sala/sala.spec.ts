@@ -96,9 +96,35 @@ describe('Sala', () => {
     await tela.preencher('Pontuação final', 'abc');
     expect(tela.texto).toContain('Use um número de 0 a 100 ou uma carta.');
 
-    await tela.preencher('Pontuação final', '1.5');
+    const campo = tela.campo('Pontuação final');
+    campo.value = '1.5';
+    campo.dispatchEvent(new Event('input', { bubbles: true }));
+    await estabilizar();
     expect(tela.texto).not.toContain('Use um número de 0 a 100');
+
+    campo.dispatchEvent(new Event('change', { bubbles: true }));
+    await estabilizar();
     expect(tela.campo('Pontuação final').value).toBe('1,5');
+  });
+
+  it('exibe selo de consenso quando duas ou mais pessoas votam igual', async () => {
+    const { tela } = await abrirVotacaoRevelada();
+    expect(tela.texto).toContain('Consenso do time');
+  });
+
+  it('avisa quando não há participantes para votar', async () => {
+    await repositorio.entrar(CODIGO, { id: 'ana', nome: 'Ana', tipo: 'espectador' });
+    await repositorio.entrar(CODIGO, { id: 'bruno', nome: 'Bruno', tipo: 'espectador' });
+    const { tela } = await abrirApp('ana', `/sala/${CODIGO}`, repositorio);
+
+    expect(tela.texto).toContain('Aguardando participantes para votar');
+  });
+
+  it('ajusta o rótulo de compartilhamento quando a sala está encerrada', async () => {
+    await repositorio.encerrar(CODIGO, undefined);
+    const { tela } = await abrirApp('ana', `/sala/${CODIGO}`, repositorio);
+
+    expect(tela.botoes('Copiar link')).toHaveLength(1);
   });
 
   it('volta à pontuação sugerida quando o moderador apaga a dele', async () => {

@@ -1,15 +1,21 @@
+<a
+  href="#conteudo-principal"
+  class="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-20 focus:rounded-lg focus:bg-marca focus:px-4 focus:py-2 focus:font-medium focus:text-white focus:shadow-lg">
+  Pular para o conteúdo
+</a>
+
 <div class="mx-auto flex min-h-dvh max-w-5xl flex-col sm:p-6">
-  <div class="flex-1 overflow-hidden border-borda bg-superficie sm:flex-none sm:rounded-2xl sm:border">
+  <div class="flex-1 overflow-hidden border-borda bg-superficie sm:flex-none sm:rounded-2xl sm:border sm:shadow-sm">
     <app-cabecalho-sala />
 
-    <main tabindex="-1">
+    <main id="conteudo-principal" tabindex="-1">
       @switch (store.situacao()) {
         @case ('dentro') {
           <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 px-4 pt-6 sm:px-6">
-            <h1 class="min-w-0 text-xl font-medium wrap-anywhere">{{ store.sala()?.descricao }}</h1>
+            <h1 class="min-w-0 text-xl font-medium tracking-tight wrap-anywhere">{{ store.sala()?.descricao }}</h1>
             <nav class="flex w-full rounded-lg bg-nevoa p-1 sm:w-auto" aria-label="Páginas da sala">
               <a
-                class="flex-1 rounded-md px-4 py-2 text-center text-sm font-medium whitespace-nowrap text-texto-suave aria-[current]:bg-superficie aria-[current]:text-marca-texto"
+                class="flex-1 rounded-md px-4 py-2 text-center text-sm font-medium whitespace-nowrap text-texto-suave transition-colors hover:text-texto aria-[current]:bg-superficie aria-[current]:text-marca-texto aria-[current]:shadow-xs"
                 routerLink="./"
                 routerLinkActive
                 ariaCurrentWhenActive="page"
@@ -17,11 +23,16 @@
                 Votação atual
               </a>
               <a
-                class="flex-1 rounded-md px-4 py-2 text-center text-sm font-medium whitespace-nowrap text-texto-suave aria-[current]:bg-superficie aria-[current]:text-marca-texto"
+                class="flex flex-1 items-center justify-center gap-1.5 rounded-md px-4 py-2 text-center text-sm font-medium whitespace-nowrap text-texto-suave transition-colors hover:text-texto aria-[current]:bg-superficie aria-[current]:text-marca-texto aria-[current]:shadow-xs"
                 routerLink="historico"
                 routerLinkActive
                 ariaCurrentWhenActive="page">
-                Histórico
+                <span>Histórico</span>
+                @if (store.rodadas().length) {
+                  <span class="rounded-full bg-marca/12 px-1.5 py-0.5 text-xs leading-none tabular-nums">
+                    {{ store.rodadas().length }}
+                  </span>
+                }
               </a>
             </nav>
           </div>
@@ -40,12 +51,20 @@
         }
         @default {
           <div class="px-6 py-16 text-center text-texto-suave" role="status">
-            <p>
-              <app-icone nome="carregando" class="animate-spin text-marca-texto" />
-              Abrindo a sala…
-            </p>
-            @defer (on timer(8s)) {
-              <p class="mt-2">Está demorando mais que o normal. Confira sua conexão.</p>
+            @if (conexao.online()) {
+              <p>
+                <app-icone nome="carregando" class="animate-spin text-marca-texto" />
+                Abrindo a sala…
+              </p>
+              @defer (on timer(8s)) {
+                <p class="mt-2">Está demorando mais que o normal. Confira sua conexão.</p>
+              }
+            } @else {
+              <p class="font-medium text-texto">Sem conexão com a internet.</p>
+              <p class="mt-1">Não foi possível abrir a sala agora. Conecte-se e tente novamente.</p>
+              <div class="mt-6">
+                <a appBotao="secundario" routerLink="/">Voltar ao início</a>
+              </div>
             }
           </div>
         }

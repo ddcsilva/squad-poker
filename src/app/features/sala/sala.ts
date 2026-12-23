@@ -1,5 +1,6 @@
 import { Component, computed, effect, inject, input } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Conexao } from '@core/pwa/conexao';
 import { normalizarCodigoSala } from '@domain/sala/codigo-sala';
 import { Avisos } from '@shared/ui/avisos/avisos';
 import { Botao } from '@shared/ui/botao/botao';
@@ -18,6 +19,7 @@ export class Sala {
   readonly codigo = input.required<string>();
 
   protected readonly store = inject(SalaStore);
+  protected readonly conexao = inject(Conexao);
   private readonly router = inject(Router);
   private readonly avisos = inject(Avisos);
 

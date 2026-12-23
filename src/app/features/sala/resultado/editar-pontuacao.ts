@@ -1,4 +1,4 @@
-import { Component, inject, linkedSignal, signal } from '@angular/core';
+import { Component, inject, input, linkedSignal, signal } from '@angular/core';
 import { lerPontuacao } from '@domain/sala/validacao';
 import { Icone } from '@shared/ui/icone/icone';
 import { SalaStore } from '../sala-store';
@@ -13,8 +13,15 @@ import { SalaStore } from '../sala-store';
 export class EditarPontuacao {
   private readonly store = inject(SalaStore);
 
+  readonly consenso = input(false);
+
   protected readonly texto = linkedSignal(() => this.store.pontuacao());
   protected readonly invalida = signal(false);
+
+  protected digitar(texto: string): void {
+    this.texto.set(texto);
+    if (this.invalida()) this.invalida.set(false);
+  }
 
   protected async salvar(texto: string): Promise<void> {
     const pontuacao = lerPontuacao(texto);

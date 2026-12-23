@@ -11,9 +11,7 @@
   "insertPragma": false,
   "bracketSameLine": true,
   "proseWrap": "preserve",
-  "plugins": [
-    "prettier-plugin-tailwindcss"
-  ],
+  "plugins": ["prettier-plugin-tailwindcss"],
   "tailwindStylesheet": "./src/styles.css",
   "overrides": [
     {

@@ -92,10 +92,15 @@ export class FirestoreSalaRepository implements SalaRepository {
       const cores = presentes.docs.map(participante => participante.data()['cor']);
       const ref = this.refParticipante(codigo, pessoa.id);
 
-      await this.alterar(codigo, async transacao => {
+      await this.alterar(codigo, async (transacao, _ref, sala) => {
         const { id: _, ...dados } = pessoa;
         if ((await transacao.get(ref)).exists()) {
-          transacao.update(ref, pessoa.tipo === 'espectador' ? { ...dados, cicloVotado: 0 } : dados);
+          if (pessoa.tipo === 'espectador') {
+            transacao.update(ref, { ...dados, cicloVotado: 0 });
+            if (sala.status === 'votando') transacao.delete(this.refVoto(codigo, sala.ciclo, pessoa.id));
+          } else {
+            transacao.update(ref, dados);
+          }
         } else {
           transacao.set(ref, novoParticipante(pessoa, cores));
         }
@@ -193,8 +198,11 @@ export class FirestoreSalaRepository implements SalaRepository {
    * seguida perde o próprio voto. Ela tem limite porque, se o servidor não responde, é a transação que avisa.
    */
   private enviarVotoPendente(): Promise<void> {
-    const limite = new Promise<void>(resolver => setTimeout(resolver, LIMITE_ESPERA_VOTO_MS));
-    return Promise.race([waitForPendingWrites(this.firestore), limite]);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const limite = new Promise<void>(resolver => {
+      timer = setTimeout(resolver, LIMITE_ESPERA_VOTO_MS);
+    });
+    return Promise.race([waitForPendingWrites(this.firestore), limite]).finally(() => clearTimeout(timer));
   }
 
   /** Parte da sala lida na transação: a da tela pode não ter ainda a última pontuação escolhida. */

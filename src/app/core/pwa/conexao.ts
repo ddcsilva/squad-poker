@@ -8,7 +8,9 @@ export class Conexao {
   private readonly window = inject(DOCUMENT).defaultView!;
 
   readonly online = toSignal(
-    merge(fromEvent(this.window, 'online'), fromEvent(this.window, 'offline')).pipe(map(() => navigator.onLine)),
-    { initialValue: navigator.onLine }
+    merge(fromEvent(this.window, 'online'), fromEvent(this.window, 'offline')).pipe(
+      map(() => this.window.navigator.onLine)
+    ),
+    { initialValue: this.window.navigator.onLine }
   );
 }

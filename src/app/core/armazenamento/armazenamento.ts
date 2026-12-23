@@ -20,4 +20,12 @@ export class Armazenamento {
       // Sem armazenamento, a preferência só vale nesta visita.
     }
   }
+
+  remover(chave: string): void {
+    try {
+      localStorage.removeItem(PREFIXO + chave);
+    } catch {
+      // Ignora quando o navegador bloqueia o armazenamento.
+    }
+  }
 }

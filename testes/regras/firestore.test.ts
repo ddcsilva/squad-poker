@@ -89,11 +89,15 @@ describe('sala', () => {
     await assertFails(updateDoc(doc(ana, SALA), { status: 'revelada', donoId: 'bruno' }));
   });
 
-  it('só volta a votar em um ciclo novo', async () => {
-    await updateDoc(doc(ana, SALA), { status: 'revelada' });
-    await assertFails(updateDoc(doc(ana, SALA), { status: 'votando' }));
-    await assertFails(updateDoc(doc(ana, SALA), { status: 'votando', ciclo: 2, rodada: 3 }));
-    await assertSucceeds(updateDoc(doc(ana, SALA), { status: 'votando', ciclo: 2 }));
+  it('só volta a votar em um ciclo novo com pontuação limpa e mesma descrição ao repetir', async () => {
+    await updateDoc(doc(ana, SALA), { status: 'revelada', pontuacaoFinal: '5' });
+    await assertFails(updateDoc(doc(ana, SALA), { status: 'votando', pontuacaoFinal: '' }));
+    await assertFails(updateDoc(doc(ana, SALA), { status: 'votando', ciclo: 2 }));
+    await assertFails(
+      updateDoc(doc(ana, SALA), { status: 'votando', ciclo: 2, pontuacaoFinal: '', descricao: 'Outra' })
+    );
+    await assertFails(updateDoc(doc(ana, SALA), { status: 'votando', ciclo: 2, pontuacaoFinal: '', rodada: 3 }));
+    await assertSucceeds(updateDoc(doc(ana, SALA), { status: 'votando', ciclo: 2, pontuacaoFinal: '' }));
   });
 
   it('não reabre nem é apagada depois de encerrada', async () => {
@@ -178,6 +182,14 @@ describe('voto', () => {
 
     await assertFails(votar(bruno, 'bruno', '8'));
     await assertFails(deleteDoc(doc(bruno, SALA, 'votacoes/1/votos/bruno')));
+  });
+
+  it('pode virar espectador apagando o próprio voto no mesmo lote', async () => {
+    await votar(bruno, 'bruno', '5');
+    const lote = writeBatch(bruno);
+    lote.update(doc(bruno, SALA, 'participantes/bruno'), { tipo: 'espectador', cicloVotado: 0 });
+    lote.delete(doc(bruno, SALA, 'votacoes/1/votos/bruno'));
+    await assertSucceeds(lote.commit());
   });
 
   it('atrasado não cai no ciclo seguinte', async () => {

@@ -8,7 +8,9 @@ import { Icone } from '../icone/icone';
   template: `
     @if (valor() === '☕') {
       <app-icone nome="cafe" />
-      <span class="sr-only">Café</span>
+      @if (!decorativo()) {
+        <span class="sr-only">Café</span>
+      }
     } @else {
       {{ valor() }}
     }
@@ -16,4 +18,5 @@ import { Icone } from '../icone/icone';
 })
 export class ValorCarta {
   readonly valor = input.required<string>();
+  readonly decorativo = input(false);
 }

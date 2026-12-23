@@ -1,4 +1,4 @@
-import { computed, DOCUMENT, inject, Service, signal } from '@angular/core';
+import { computed, DestroyRef, DOCUMENT, inject, Service, signal } from '@angular/core';
 
 /** Só navegadores baseados em Chromium oferecem; por isso não está nos tipos do TypeScript. */
 interface OfertaDeInstalacao extends Event {
@@ -14,11 +14,17 @@ export class Instalacao {
 
   constructor() {
     const window = inject(DOCUMENT).defaultView!;
-    window.addEventListener('beforeinstallprompt', evento => {
+    const aoOferecer = (evento: Event) => {
       evento.preventDefault();
       this.oferta.set(evento as OfertaDeInstalacao);
+    };
+    const aoInstalar = () => this.oferta.set(undefined);
+    window.addEventListener('beforeinstallprompt', aoOferecer);
+    window.addEventListener('appinstalled', aoInstalar);
+    inject(DestroyRef).onDestroy(() => {
+      window.removeEventListener('beforeinstallprompt', aoOferecer);
+      window.removeEventListener('appinstalled', aoInstalar);
     });
-    window.addEventListener('appinstalled', () => this.oferta.set(undefined));
   }
 
   /** Cada oferta só pode ser usada uma vez. */

@@ -11,10 +11,11 @@ import {
 import { RouterLink } from '@angular/router';
 import { Conexao } from '@core/pwa/conexao';
 import { StatusSala } from '@domain/sala/sala.model';
-import { cartaPorExtenso, descreverApuracao } from '@domain/sala/votacao';
+import { cartaPorExtenso, descreverApuracao, ehConsenso } from '@domain/sala/votacao';
 import { recuperarFoco } from '@shared/foco/recuperar-foco';
 import { Botao } from '@shared/ui/botao/botao';
 import { Confirmacoes } from '@shared/ui/dialogo/confirmacoes';
+import { Icone } from '@shared/ui/icone/icone';
 import { ControlesModeracao } from '../moderacao/controles-moderacao';
 import { ListaParticipantes } from '../participantes/lista-participantes';
 import { EditarPontuacao } from '../resultado/editar-pontuacao';
@@ -31,6 +32,7 @@ import { Baralho } from './baralho';
     Botao,
     ControlesModeracao,
     EditarPontuacao,
+    Icone,
     ListaParticipantes,
     PontuacaoFinal,
     ResultadoVotacao,
@@ -45,10 +47,15 @@ export class Votacao {
   private readonly titulo = viewChild<ElementRef<HTMLElement>>('titulo');
 
   protected readonly votaram = computed(() => this.store.votantes().length - this.store.faltamVotar().length);
+  protected readonly todosVotaram = computed(
+    () => this.store.votantes().length > 0 && this.votaram() === this.store.votantes().length
+  );
   protected readonly progresso = computed(() => {
     const total = this.store.votantes().length;
-    return total && this.votaram() === total ? 'Todos votaram' : `${this.votaram()} de ${total} votaram`;
+    if (!total) return 'Aguardando participantes para votar';
+    return this.todosVotaram() ? 'Todos votaram' : `${this.votaram()} de ${total} votaram`;
   });
+  protected readonly consenso = computed(() => ehConsenso(this.store.apuracao()));
 
   protected readonly orientacao = computed(() => {
     if (this.store.eu()?.tipo !== 'participante') return 'Você acompanha como espectador';

@@ -188,6 +188,67 @@ describe('SalaStore', () => {
     expect(ana.ocupado()).toBe(false);
   });
 
+  it('mantém o voto mais recente quando um clique anterior falha', async () => {
+    vi.spyOn(console, 'error').mockReturnValue();
+    const votarOriginal = repositorio.votar.bind(repositorio);
+    let chamadas = 0;
+
+    vi.spyOn(repositorio, 'votar').mockImplementation((codigo, ciclo, uid, valor) => {
+      chamadas++;
+      if (chamadas === 1) {
+        return new Promise((_resolver, rejeitar) => {
+          setTimeout(() => rejeitar(new OperacaoInvalidaError('Falha antiga.')), 10);
+        });
+      }
+      return votarOriginal(codigo, ciclo, uid, valor);
+    });
+
+    const primeiro = bruno.votar('5');
+    const segundo = bruno.votar('8');
+    await Promise.all([primeiro, segundo]);
+    await estavel();
+
+    expect(bruno.meuVoto()).toBe('8');
+  });
+
+  it('remove o voto do ciclo atual quando o participante volta como espectador', async () => {
+    await bruno.votar('8');
+    await estavel();
+    await repositorio.entrar(CODIGO, { id: 'bruno', nome: 'Bruno', tipo: 'espectador' });
+    await estavel();
+    await ana.revelar();
+    await estavel();
+
+    expect(ana.votosDaRodada()).toEqual([]);
+  });
+
+  it('recusa encerrar uma sala revelada enquanto os votos ainda não carregaram', async () => {
+    vi.spyOn(console, 'error').mockReturnValue();
+    await votarERevelar();
+    vi.spyOn(ana, 'votosCarregados').mockReturnValue(false);
+
+    expect(await ana.encerrar()).toBe(false);
+    expect(ana.sala()?.status).toBe('revelada');
+  });
+
+  it('expõe erro de rodadas e permite recarregar', async () => {
+    let falhar = true;
+    const observarRodadas = repositorio.observarRodadas.bind(repositorio);
+    vi.spyOn(repositorio, 'observarRodadas').mockImplementation(codigo => {
+      if (!falhar) return observarRodadas(codigo);
+      falhar = false;
+      throw new OperacaoInvalidaError('Erro ao carregar histórico.');
+    });
+
+    const store = await abrirComo('ana');
+    expect(store.erroRodadas()).toBe('Erro ao carregar histórico.');
+
+    store.recarregarRodadas();
+    await estavel();
+    expect(store.erroRodadas()).toBeUndefined();
+    expect(store.rodadasCarregadas()).toBe(true);
+  });
+
   async function abrirComo(uid: string, codigo = CODIGO): Promise<SalaStore> {
     const injector = createEnvironmentInjector(
       [SalaStore, { provide: Sessao, useValue: { identificar: async () => uid } }],

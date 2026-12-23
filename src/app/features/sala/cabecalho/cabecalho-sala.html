@@ -1,26 +1,30 @@
-<header class="flex flex-wrap items-center gap-x-4 gap-y-1 bg-nevoa px-4 py-2 sm:px-6 sm:py-3">
-  <p class="text-xl font-medium text-marca-texto">
+<header class="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-borda bg-nevoa px-4 py-2 sm:px-6 sm:py-3">
+  <p class="text-xl font-medium text-marca-texto" translate="no">
     <app-icone nome="espada" />
     Squad Poker
   </p>
 
   @if (store.situacao() === 'dentro') {
-    <div class="order-last flex w-full items-center gap-1 sm:order-none sm:w-auto">
+    <div class="order-last flex w-full items-center gap-1.5 sm:order-none sm:w-auto">
       <p>
         <span class="sr-only">Código da sala</span>
-        <span class="font-medium tracking-wide tabular-nums">{{ codigo() }}</span>
+        <span
+          translate="no"
+          class="inline-block rounded-md border border-borda bg-superficie/75 px-2.5 py-0.5 font-mono text-sm font-medium tracking-wider tabular-nums">
+          {{ codigo() }}
+        </span>
       </p>
       <button appBotao="discreto" type="button" (click)="copiarConvite()">
-        <app-icone nome="link" />
-        Copiar convite
+        <app-icone [nome]="copiado() ? 'certo' : 'link'" />
+        {{ copiado() ? 'Copiado' : encerrada() ? 'Copiar link' : 'Copiar convite' }}
       </button>
     </div>
   }
 
   <div class="ms-auto flex items-center gap-1">
     @if (store.eu(); as eu) {
-      <app-avatar class="max-sm:hidden" [nome]="eu.nome" [cor]="eu.cor" />
-      <span class="max-w-40 truncate max-sm:hidden">{{ eu.nome }}</span>
+      <app-avatar class="max-md:hidden" [nome]="eu.nome" [cor]="eu.cor" />
+      <span class="max-w-40 truncate max-md:hidden">{{ eu.nome }}</span>
     }
     <app-botao-tema />
     @if (store.situacao() === 'dentro') {

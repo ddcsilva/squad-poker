@@ -1,5 +1,6 @@
 import { formatarCodigoSala } from '@domain/sala/codigo-sala';
 import { Rodada, Sala } from '@domain/sala/sala.model';
+import { somarPontuacoes } from '@domain/sala/votacao';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { baixarArquivo, dataParaArquivo, formatarDataHora } from './baixar-arquivo';
@@ -23,12 +24,17 @@ export function gerarPdf(rodadas: readonly Rodada[], sala: Sala): jsPDF {
   const largura = pdf.internal.pageSize.getWidth();
   const altura = pdf.internal.pageSize.getHeight();
 
-  pdf.setFillColor(...MARCA).rect(0, 0, largura, 30, 'F');
+  const soma = somarPontuacoes(rodadas.map(rodada => rodada.pontuacaoFinal));
+  const qtd = `${rodadas.length} ${rodadas.length === 1 ? 'rodada' : 'rodadas'}`;
+  const resumoSessao = soma.consideradas > 0 ? `${qtd} • Total: ${soma.formatado} pts` : qtd;
+
+  pdf.setFillColor(...MARCA).rect(0, 0, largura, 32, 'F');
   pdf.setTextColor(255).setFontSize(18).text('Squad Poker', MARGEM, 14);
   pdf.setFontSize(10).text(`Histórico da sala ${formatarCodigoSala(sala.codigo)}`, MARGEM, 22);
   pdf.text(`Exportado em ${formatarDataHora(new Date())}`, largura - MARGEM, 22, { align: 'right' });
+  pdf.setFontSize(9).text(resumoSessao, MARGEM, 27.5);
 
-  let y = 44;
+  let y = 45;
   for (const rodada of rodadas) {
     const descricao: string[] = pdf.setFontSize(12).splitTextToSize(paraPdf(rodada.descricao), largura - MARGEM * 2);
 
@@ -51,13 +57,20 @@ export function gerarPdf(rodadas: readonly Rodada[], sala: Sala): jsPDF {
 
     pdf.setTextColor(...MARCA).text(`Pontuação final: ${paraPdf(rodada.pontuacaoFinal) || '-'}`, MARGEM, y);
 
+    if (!rodada.votos.length) {
+      pdf.setFontSize(10).setTextColor(...TEXTO_SUAVE);
+      pdf.text('Nenhum voto registrado nesta rodada.', MARGEM, y + 8);
+      y += 20;
+      continue;
+    }
+
     autoTable(pdf, {
       startY: y + 4,
       head: [['Participante', 'Voto']],
-      body: rodada.votos.map(({ participanteId, nome, valor }) => [
-        participanteId === sala.donoId ? `${paraPdf(nome)} (moderador)` : paraPdf(nome),
-        paraPdf(valor),
-      ]),
+      body: rodada.votos.map(({ participanteId, nome, valor }) => {
+        const nomeSeguro = paraPdf(nome) || 'Participante';
+        return [participanteId === sala.donoId ? `${nomeSeguro} (moderador)` : nomeSeguro, paraPdf(valor)];
+      }),
       theme: 'plain',
       margin: { left: MARGEM, right: MARGEM, bottom: MARGEM },
       styles: { cellPadding: 3, fontSize: 10, textColor: TEXTO },

@@ -1,5 +1,8 @@
 export const CARTAS = ['1', '2', '3', '5', '8', '13', '21', '?', '☕'] as const;
 
+const FORMATADOR_LISTA = new Intl.ListFormat('pt-BR');
+const FORMATADOR_NUMERO = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
+
 export interface Apuracao {
   total: number;
   /** Cartas que receberam votos, na ordem do baralho. */
@@ -49,7 +52,32 @@ export function descreverApuracao({ total, distribuicao, maisVotadas }: Apuracao
   return `A carta mais votada foi ${carta}, com ${votos} de ${total} votos.`;
 }
 
+/** Verdadeiro quando pelo menos duas pessoas votaram e escolheram a mesma carta. */
+export function ehConsenso(apuracao: Apuracao): boolean {
+  return apuracao.total >= 2 && apuracao.distribuicao.length === 1;
+}
+
+/** Soma pontuações numéricas (aceitando vírgula ou ponto) e ignora cartas especiais ou vazias. */
+export function somarPontuacoes(pontuacoes: readonly string[]): {
+  total: number;
+  consideradas: number;
+  formatado: string;
+} {
+  let soma = 0;
+  let consideradas = 0;
+  for (const texto of pontuacoes) {
+    const limpo = texto.trim().replace(',', '.');
+    if (!limpo) continue;
+    const numero = Number(limpo);
+    if (!Number.isFinite(numero)) continue;
+    soma += numero;
+    consideradas++;
+  }
+  const total = Math.round(soma * 100) / 100;
+  return { total, consideradas, formatado: FORMATADOR_NUMERO.format(total) };
+}
+
 /** Junta os itens como em uma frase: "3, 5 e 8". */
 export function emLista(itens: readonly string[]): string {
-  return new Intl.ListFormat('pt-BR').format(itens);
+  return FORMATADOR_LISTA.format(itens);
 }

@@ -16,7 +16,12 @@ export function acompanharVersoes(): void {
   const document = inject(DOCUMENT);
   if (!atualizacoes.isEnabled) return;
 
-  const recarregar = () => document.location.reload();
+  const recarregar = () => {
+    atualizacoes
+      .activateUpdate()
+      .catch(() => undefined)
+      .finally(() => document.location.reload());
+  };
 
   atualizacoes.versionUpdates
     .pipe(

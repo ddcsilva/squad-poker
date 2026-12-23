@@ -3,16 +3,27 @@
   <ng-content />
 
   <div class="min-w-44 flex-1 surge-depois">
+    @if (consenso()) {
+      <p
+        class="mb-2 inline-flex items-center gap-1 rounded-full bg-sucesso-suave px-2.5 py-0.5 text-xs font-medium text-sucesso">
+        <app-icone nome="certo" />
+        <span>Consenso do time</span>
+      </p>
+    }
     <p class="font-medium">{{ resumo() }}</p>
     <ul class="mt-4 space-y-2.5">
       @for (barra of barras(); track barra.carta) {
-        <li class="grid grid-cols-[1.5rem_1fr_4rem] items-center gap-3">
-          <app-valor-carta class="text-center font-medium" [valor]="barra.carta" />
-          <span
-            class="h-3 rounded-full"
-            [class]="maisVotadas().includes(barra.carta) ? 'bg-marca' : 'bg-contorno'"
-            [style.width.%]="barra.largura"></span>
-          <span class="text-sm text-texto-suave">{{ barra.votos }} {{ barra.votos === 1 ? 'voto' : 'votos' }}</span>
+        <li class="grid grid-cols-[2rem_1fr_auto] items-center gap-3">
+          <app-valor-carta class="text-center font-medium tabular-nums" [valor]="barra.carta" />
+          <span class="block h-2.5 w-full overflow-hidden rounded-full bg-nevoa">
+            <span
+              class="block h-full barra-cresce rounded-full"
+              [class]="maisVotadas().includes(barra.carta) ? 'bg-marca' : 'bg-contorno'"
+              [style.width.%]="barra.largura"></span>
+          </span>
+          <span class="min-w-14 text-end text-sm text-texto-suave tabular-nums">
+            {{ barra.votos }} {{ barra.votos === 1 ? 'voto' : 'votos' }}
+          </span>
         </li>
       }
     </ul>
@@ -21,11 +32,11 @@
 
 @if (votos().length) {
   <h3 class="sr-only">Voto de cada pessoa</h3>
-  <ul class="mt-8 grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-x-3 gap-y-6">
+  <ul class="mt-8 grid grid-cols-[repeat(auto-fill,minmax(5.25rem,1fr))] gap-x-3 gap-y-6">
     @for (voto of votos(); track voto.participanteId) {
       <li>
         <app-carta-poker
-          class="carta-vira w-16 text-3xl"
+          class="carta-vira w-[4.5rem]"
           [style.--atraso]="atrasoDaCarta($index)"
           [valor]="voto.valor"
           [destaque]="maisVotadas().includes(voto.valor)" />
