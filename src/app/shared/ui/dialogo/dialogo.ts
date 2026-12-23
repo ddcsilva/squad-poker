@@ -1,27 +1,35 @@
-import { Component, inject, input, output, ChangeDetectionStrategy } from '@angular/core';
+import { afterNextRender, Component, ElementRef, input, output, viewChild } from '@angular/core';
 
-import { SafeHtml } from '@angular/platform-browser';
-import { Icones } from '../icone/icones';
-
+/**
+ * Janela sobre a página, aberta enquanto o componente existir. O elemento nativo prende o foco,
+ * fecha com Escape e devolve o foco a quem a abriu.
+ */
 @Component({
-    selector: 'app-dialogo',
-    imports: [],
-    changeDetection: ChangeDetectionStrategy.Eager,
-    templateUrl: './dialogo.html'
+  selector: 'app-dialogo',
+  template: `
+    <dialog
+      #dialogo
+      closedby="any"
+      class="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-xl border border-borda bg-superficie p-6 text-texto backdrop:bg-black/50"
+      [attr.aria-label]="titulo()"
+      (close)="fechou.emit(dialogo.returnValue)">
+      <h2 class="mb-2 text-lg font-medium">{{ titulo() }}</h2>
+      <ng-content />
+    </dialog>
+  `,
 })
 export class Dialogo {
-  private iconesService = inject(Icones);
+  readonly titulo = input.required<string>();
+  /** Emite a resposta dada a `fechar`, ou vazio quando a pessoa desistiu. */
+  readonly fechou = output<string>();
 
-  readonly visivel = input(false);
-  readonly titulo = input('');
-  readonly fechar = output<void>();
+  private readonly dialogo = viewChild.required<ElementRef<HTMLDialogElement>>('dialogo');
 
-  get iconeFechar(): SafeHtml {
-    return this.iconesService.iconeFechar;
+  constructor() {
+    afterNextRender(() => this.dialogo().nativeElement.showModal());
   }
 
-  fecharModal() {
-    // TODO: The 'emit' function requires a mandatory void argument
-    this.fechar.emit();
+  fechar(resposta = ''): void {
+    this.dialogo().nativeElement.close(resposta);
   }
 }

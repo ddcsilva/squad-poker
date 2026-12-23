@@ -1,150 +1,70 @@
-<div class="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-  <div class="bg-white rounded-xl shadow-lg w-full max-w-md overflow-hidden">
-    <!-- Cabeçalho -->
-    <div class="text-center p-6 bg-linear-to-r from-poker-light to-white">
-      <h1 class="text-3xl font-bold text-poker-blue">♠️ Squad Poker</h1>
-      <p class="text-gray-600 mt-1">Planning poker simplificado</p>
-    </div>
+<div class="mx-auto flex min-h-dvh max-w-md flex-col justify-center sm:p-4">
+  <main class="flex-1 overflow-hidden border-borda bg-superficie sm:flex-none sm:rounded-2xl sm:border">
+    <header class="bg-nevoa px-6 py-8 text-center">
+      <h1 class="text-3xl font-medium text-marca-texto">
+        <app-icone nome="espada" />
+        Squad Poker
+      </h1>
+      <p class="mt-1 text-texto-suave">Planning poker simplificado</p>
+    </header>
 
-    <!-- Mensagem de erro -->
-    @if (erroMensagem()) {
-      <div
-        class="mx-6 mt-4 bg-red-100 border-l-4 border-red-500 text-red-700 p-4 rounded-sm animate-fade-in"
-        role="alert">
-        <p>{{ erroMensagem() }}</p>
-      </div>
-    }
+    <nav class="grid grid-cols-2 border-b border-borda" aria-label="Criar ou entrar">
+      <a
+        class="border-b-2 border-transparent py-3 text-center font-medium text-texto-suave hover:bg-nevoa aria-[current]:border-marca-texto aria-[current]:text-marca-texto"
+        routerLink="/"
+        [attr.aria-current]="entrando() ? null : 'page'">
+        Criar sala
+      </a>
+      <a
+        class="border-b-2 border-transparent py-3 text-center font-medium text-texto-suave hover:bg-nevoa aria-[current]:border-marca-texto aria-[current]:text-marca-texto"
+        routerLink="/"
+        [queryParams]="{ sala: sala() ?? '' }"
+        [attr.aria-current]="entrando() ? 'page' : null">
+        Entrar em sala
+      </a>
+    </nav>
 
-    <!-- Abas de navegação -->
-    <div class="flex border-b">
-      <button
-        class="flex-1 py-3 font-medium transition-colors"
-        [class.bg-poker-blue]="modo() === 'criar'"
-        [class.text-white]="modo() === 'criar'"
-        [class.text-poker-blue]="modo() !== 'criar'"
-        [class.bg-white]="modo() !== 'criar'"
-        (click)="alternarModo('criar')">
-        Criar Sala
+    <form class="space-y-6 p-6" [formRoot]="formulario">
+      <app-campo-texto
+        rotulo="Seu nome"
+        exemplo="Como devemos te chamar?"
+        preenchimento="name"
+        [formField]="formulario.nome" />
+
+      <fieldset>
+        <legend class="mb-1.5 text-sm font-medium">Como você vai participar?</legend>
+        <div class="grid grid-cols-2 gap-3">
+          <label
+            class="cursor-pointer rounded-lg border border-contorno p-3 text-center has-checked:border-marca-texto has-checked:bg-nevoa has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-marca-texto">
+            <input class="sr-only" type="radio" value="participante" [formField]="formulario.tipo" />
+            <app-icone nome="cartas" class="text-2xl text-marca-texto" />
+            <span class="mt-1 block font-medium">Participante</span>
+            <span class="block text-sm text-texto-suave">Vota nas rodadas</span>
+          </label>
+          <label
+            class="cursor-pointer rounded-lg border border-contorno p-3 text-center has-checked:border-marca-texto has-checked:bg-nevoa has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-marca-texto">
+            <input class="sr-only" type="radio" value="espectador" [formField]="formulario.tipo" />
+            <app-icone nome="olho" class="text-2xl text-marca-texto" />
+            <span class="mt-1 block font-medium">Espectador</span>
+            <span class="block text-sm text-texto-suave">Só acompanha</span>
+          </label>
+        </div>
+      </fieldset>
+
+      @if (entrando()) {
+        <app-campo-texto rotulo="Código da sala" exemplo="K7QM-2XPD" [formField]="formulario.codigo" />
+      } @else {
+        <app-campo-texto
+          rotulo="O que o time vai estimar?"
+          exemplo="Ex.: Login com Google"
+          [formField]="formulario.descricao" />
+      }
+
+      <button appBotao type="submit" class="w-full" [ocupado]="formulario().submitting()">
+        {{ entrando() ? 'Entrar na sala' : 'Criar sala' }}
       </button>
-      <button
-        class="flex-1 py-3 font-medium transition-colors"
-        [class.bg-poker-blue]="modo() === 'entrar'"
-        [class.text-white]="modo() === 'entrar'"
-        [class.text-poker-blue]="modo() !== 'entrar'"
-        [class.bg-white]="modo() !== 'entrar'"
-        (click)="alternarModo('entrar')">
-        Entrar em Sala
-      </button>
-    </div>
+    </form>
+  </main>
 
-    <!-- Conteúdo do formulário -->
-    <div class="p-6 space-y-5">
-      <!-- Seu nome (sempre visível) -->
-      <div>
-        <label class="block text-sm font-medium text-gray-700 mb-1">Seu nome</label>
-        <input
-          type="text"
-          [value]="nomeUsuario()"
-          (input)="atualizarNome($event)"
-          placeholder="Como devemos te chamar?"
-          class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-poker-blue focus:border-transparent" />
-        </div>
-
-        <!-- Tipo de participação (sempre visível) -->
-        <div>
-          <label class="block text-sm font-medium text-gray-700 mb-2">Como deseja participar?</label>
-          <div class="grid grid-cols-2 gap-3">
-            <!-- Participante -->
-            <div
-              class="border-2 rounded-lg p-3 cursor-pointer transition-colors"
-              [class.border-poker-blue]="tipoUsuario() === 'participante'"
-              [class.bg-poker-light]="tipoUsuario() === 'participante'"
-              [class.border-gray-200]="tipoUsuario() !== 'participante'"
-              [class.hover:border-gray-300]="tipoUsuario() !== 'participante'"
-              (click)="selecionarTipoUsuario('participante')">
-              <div class="flex flex-col items-center">
-                <span class="text-2xl mb-1">🎮</span>
-                <span class="font-medium">Participante</span>
-                <span class="text-xs text-gray-500 mt-1">Vota nas rodadas</span>
-              </div>
-            </div>
-
-            <!-- Espectador -->
-            <div
-              class="border-2 rounded-lg p-3 cursor-pointer transition-colors"
-              [class.border-poker-blue]="tipoUsuario() === 'espectador'"
-              [class.bg-poker-light]="tipoUsuario() === 'espectador'"
-              [class.border-gray-200]="tipoUsuario() !== 'espectador'"
-              [class.hover:border-gray-300]="tipoUsuario() !== 'espectador'"
-              (click)="selecionarTipoUsuario('espectador')">
-              <div class="flex flex-col items-center">
-                <span class="text-2xl mb-1">👁️</span>
-                <span class="font-medium">Espectador</span>
-                <span class="text-xs text-gray-500 mt-1">Apenas observa</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Conteúdo condicional baseado no modo -->
-        @if (modo() === 'criar') {
-          <!-- Descrição da votação (modo Criar) -->
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">Descrição da votação</label>
-            <input
-              type="text"
-              [value]="descricaoSala()"
-              (input)="atualizarDescricao($event)"
-              placeholder="Ex: Sprint Planning 123"
-              class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-poker-blue focus:border-transparent" />
-            </div>
-            <!-- Botão de criar -->
-            <button
-              [disabled]="!botaoCriarHabilitado()"
-              (click)="criarSala()"
-              class="w-full bg-poker-blue text-white font-medium py-3 px-4 rounded-lg mt-2 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed">
-              @if (!criandoSala()) {
-                <span>Criar Sala</span>
-              }
-              @if (criandoSala()) {
-                <span class="flex items-center justify-center">
-                  <span [innerHTML]="iconeCarregando"></span>
-                  Criando...
-                </span>
-              }
-            </button>
-          }
-
-          @if (modo() === 'entrar') {
-            <!-- Código da sala (modo Entrar) -->
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Código da sala</label>
-              <input
-                type="text"
-                [value]="codigoSala()"
-                (input)="atualizarCodigo($event)"
-                placeholder="Digite o código da sala"
-                class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-poker-blue focus:border-transparent" />
-              </div>
-              <!-- Botão de entrar -->
-              <button
-                [disabled]="!botaoEntrarHabilitado()"
-                (click)="entrarEmSala()"
-                class="w-full bg-poker-blue text-white font-medium py-3 px-4 rounded-lg mt-2 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed">
-                @if (!entrandoSala()) {
-                  <span>Entrar na Sala</span>
-                }
-                @if (entrandoSala()) {
-                  <span class="flex items-center justify-center">
-                    <span [innerHTML]="iconeCarregando"></span>
-                    Entrando...
-                  </span>
-                }
-              </button>
-            }
-          </div>
-
-          <!-- Rodapé -->
-          <div class="px-6 py-3 bg-gray-50 text-center text-xs text-gray-500">Desenvolvido por Danilo Silva</div>
-        </div>
-      </div>
+  <footer class="py-4 text-center text-sm text-texto-suave">Desenvolvido por Danilo Silva</footer>
+</div>

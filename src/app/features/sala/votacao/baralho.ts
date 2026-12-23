@@ -1,60 +1,16 @@
-import { Component, input, output, ChangeDetectionStrategy } from '@angular/core';
-import { NgClass } from '@angular/common';
+import { Component, input, output } from '@angular/core';
+import { CARTAS, significadoDaCarta } from '@domain/sala/votacao';
 import { CartaPoker } from '@shared/ui/carta-poker/carta-poker';
 
 @Component({
-    selector: 'app-baralho',
-    imports: [NgClass, CartaPoker],
-    templateUrl: './baralho.html',
-    changeDetection: ChangeDetectionStrategy.Eager
+  selector: 'app-baralho',
+  imports: [CartaPoker],
+  templateUrl: './baralho.html',
+  host: { class: 'block' },
 })
 export class Baralho {
-  readonly cartasDisponiveis = input<string[]>([]);
-  readonly valorSelecionado = input<string>();
-  readonly tipoUsuario = input<'participante' | 'espectador'>('participante');
-  readonly participantesQueVotaram = input<number>(0);
-  readonly totalParticipantes = input<number>(0);
+  readonly escolhida = input<string>();
+  readonly escolher = output<string>();
 
-  readonly selecionarCarta = output<string>();
-
-  trackByCarta(index: number, carta: string): string {
-    return carta;
-  }
-
-  aoSelecionarCarta(valor: string): void {
-    if (this.ehParticipante()) {
-      this.selecionarCarta.emit(valor);
-    }
-  }
-
-  ehParticipante(): boolean {
-    return this.tipoUsuario() === 'participante';
-  }
-
-  calcularPorcentagemVotacao(): number {
-    const totalParticipantes = this.totalParticipantes();
-    if (totalParticipantes === 0) return 0;
-    return (this.participantesQueVotaram() / totalParticipantes) * 100;
-  }
-
-  obterClasseBarraProgresso(): string {
-    const porcentagem = this.calcularPorcentagemVotacao();
-
-    if (porcentagem === 100) return 'bg-green-500';
-    if (porcentagem >= 75) return 'bg-green-400';
-    if (porcentagem >= 50) return 'bg-poker-blue';
-    if (porcentagem >= 25) return 'bg-yellow-400';
-    return 'bg-yellow-300';
-  }
-
-  obterStatusTextoVotacao(): string {
-    const porcentagem = this.calcularPorcentagemVotacao();
-    const faltam = this.totalParticipantes() - this.participantesQueVotaram();
-
-    if (porcentagem === 100) return 'Todos votaram! Pronto para revelar.';
-    if (porcentagem >= 75) return `Apenas ${faltam} participante${faltam !== 1 ? 's' : ''} ainda não ${faltam === 1 ? 'votou' : 'votaram'}.`;
-    if (porcentagem >= 50) return 'Metade dos participantes já votou.';
-    if (porcentagem > 0) return 'Votação em andamento...';
-    return 'Aguardando votos dos participantes.';
-  }
+  protected readonly cartas = CARTAS.map(valor => ({ valor, significado: significadoDaCarta(valor) }));
 }

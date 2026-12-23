@@ -1,10 +1,10 @@
 <!-- Banner de DESCONEXÃO -->
 @if (!estaOnline()) {
   <div
-    class="fixed bottom-4 left-1/2 transform -translate-x-1/2 px-4 py-2 bg-red-500 text-white rounded-lg shadow-lg z-50 animate-pulse flex items-center space-x-2"
+    class="fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 transform animate-pulse items-center space-x-2 rounded-lg bg-perigo px-4 py-2 text-white shadow-lg"
     role="alert"
     aria-live="assertive">
-    <span class="w-2 h-2 bg-white rounded-full"></span>
+    <span class="h-2 w-2 rounded-full bg-white"></span>
     <span>Você está offline</span>
   </div>
 }
@@ -12,10 +12,10 @@
 <!-- Banner de RECONEXÃO -->
 @if (exibirBannerReconectado()) {
   <div
-    class="fixed bottom-4 left-1/2 transform -translate-x-1/2 px-4 py-2 bg-green-500 text-white rounded-lg shadow-lg z-50 animate-fade-in flex items-center space-x-2"
+    class="fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 transform items-center space-x-2 rounded-lg bg-sucesso px-4 py-2 text-white shadow-lg"
     role="status"
     aria-live="polite">
-    <span class="w-2 h-2 bg-white rounded-full animate-pulse"></span>
+    <span class="h-2 w-2 animate-pulse rounded-full bg-white"></span>
     <span>Você está online</span>
   </div>
 }

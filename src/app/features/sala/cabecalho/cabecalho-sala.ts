@@ -1,97 +1,56 @@
-import { Component, input, output, ChangeDetectionStrategy } from '@angular/core';
-import { NgClass } from '@angular/common';
-import { Participante } from '@domain/sala/sala.model';
-import { Confirmacao } from '@shared/ui/dialogo/confirmacao';
+import { Component, computed, DOCUMENT, inject } from '@angular/core';
+import { Router } from '@angular/router';
+import { formatarCodigoSala } from '@domain/sala/codigo-sala';
+import { Avatar } from '@shared/ui/avatar/avatar';
+import { Avisos } from '@shared/ui/avisos/avisos';
+import { Botao } from '@shared/ui/botao/botao';
+import { Confirmacoes } from '@shared/ui/dialogo/confirmacoes';
+import { Icone } from '@shared/ui/icone/icone';
+import { SalaStore } from '../sala-store';
 
 @Component({
-    selector: 'app-cabecalho-sala',
-    imports: [NgClass, Confirmacao],
-    changeDetection: ChangeDetectionStrategy.Eager,
-    templateUrl: './cabecalho-sala.html'
+  selector: 'app-cabecalho-sala',
+  imports: [Avatar, Botao, Icone],
+  templateUrl: './cabecalho-sala.html',
 })
 export class CabecalhoSala {
-  readonly codigoSala = input<string>('');
-  readonly usuario = input<Participante>();
-  readonly encerrada = input(false);
-  readonly descricaoVotacao = input<string>('');
-  readonly copiado = input<boolean>(false);
-  readonly ehDono = input<boolean>(false);
+  protected readonly store = inject(SalaStore);
+  private readonly avisos = inject(Avisos);
+  private readonly confirmacoes = inject(Confirmacoes);
+  private readonly document = inject(DOCUMENT);
+  private readonly router = inject(Router);
 
-  readonly copiarCodigo = output<void>();
-  readonly sair = output<void>();
+  protected readonly codigo = computed(() => formatarCodigoSala(this.store.sala()?.codigo ?? ''));
 
-  // Estado do modal
-  modalSairVisivel = false;
-
-  obterInicialNome(nome: string): string {
-    return nome.charAt(0).toUpperCase();
-  }
-
-  aoCopiarCodigo(): void {
-    navigator.clipboard
-      .writeText(this.codigoSala())
-      .then(() => {
-        this.vibrarDispositivo(100);
-        // TODO: The 'emit' function requires a mandatory void argument
-        this.copiarCodigo.emit();
-      })
-      .catch(error => {
-        this.vibrarDispositivo(200);
-        console.error('Erro ao copiar código:', error);
-        this.mostrarCodigoParaCopia();
-      });
-  }
-
-  // Método para abrir o modal quando o botão "Sair" é clicado
-  abrirModalSair(): void {
-    this.modalSairVisivel = true;
-  }
-
-  // Método para fechar o modal sem ação
-  fecharModalSair(): void {
-    this.modalSairVisivel = false;
-  }
-
-  // Método chamado quando a saída é confirmada no modal
-  confirmarSair(): void {
-    this.modalSairVisivel = false;
-    // TODO: The 'emit' function requires a mandatory void argument
-    this.sair.emit();
-  }
-
-  // Mensagem contextual para o modal
-  obterMensagemSair(): string {
-    if (this.ehDono()) {
-      return 'Você é o dono desta sala. Sair irá ENCERRAR a sala para todos os participantes. Deseja continuar?';
-    }
-    return 'Tem certeza que deseja sair desta sala? Você será removido da lista de participantes.';
-  }
-
-  // Tipo de botão para o modal
-  obterTipoBotaoSair(): 'primario' | 'perigo' | 'sucesso' {
-    return this.ehDono() ? 'perigo' : 'primario';
-  }
-
-  private vibrarDispositivo(duracao: number): void {
-    if (
-      'vibrate' in navigator &&
-      navigator.vibrate &&
-      /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
-    ) {
-      try {
-        navigator.vibrate(duracao);
-      } catch (error) {
-        // Fail silently
-      }
+  protected async copiarConvite(): Promise<void> {
+    const link = new URL(`sala/${this.codigo()}`, this.document.baseURI).href;
+    try {
+      await navigator.clipboard.writeText(link);
+      this.avisos.mostrar('Convite copiado. Envie o link para o time.');
+    } catch {
+      this.avisos.mostrar(`O navegador não deixou copiar. O convite é ${link}`, { duracao: 0 });
     }
   }
 
-  private mostrarCodigoParaCopia(): void {
-    const textoTemp = document.createElement('textarea');
-    textoTemp.value = `Squad Poker - Código da Sala: ${this.codigoSala()}`;
-    document.body.appendChild(textoTemp);
-    textoTemp.select();
-    document.body.removeChild(textoTemp);
-    alert(`📋 Código da sala: ${this.codigoSala()}`);
+  protected async sair(): Promise<void> {
+    if ((await this.confirmarSaida()) && (await this.store.sair())) await this.router.navigate(['/']);
+  }
+
+  private confirmarSaida(): Promise<boolean> | boolean {
+    if (!this.store.eu() || this.store.sala()?.status === 'encerrada') return true;
+    return this.confirmacoes.pedir(
+      this.store.souDono()
+        ? {
+            titulo: 'Sair e encerrar a sala?',
+            mensagem: 'Você modera esta sala. Quando você sai, ela é encerrada para todos.',
+            confirmar: 'Sair e encerrar',
+            perigo: true,
+          }
+        : {
+            titulo: 'Sair da sala?',
+            mensagem: 'Seu voto nesta rodada deixa de contar. Você pode voltar com o mesmo convite.',
+            confirmar: 'Sair',
+          }
+    );
   }
 }

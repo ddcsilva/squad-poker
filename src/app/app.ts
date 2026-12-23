@@ -1,21 +1,19 @@
-import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { ListaAvisos } from '@shared/ui/avisos/lista-avisos';
-import { StatusConexao } from '@core/pwa/status-conexao';
 import { AtualizacaoDisponivel } from '@core/pwa/atualizacao-disponivel';
-import { Atualizacao } from '@core/pwa/atualizacao';
+import { StatusConexao } from '@core/pwa/status-conexao';
+import { ListaAvisos } from '@shared/ui/avisos/lista-avisos';
+import { Confirmacao } from '@shared/ui/dialogo/confirmacao';
 
 @Component({
   selector: 'app-root',
-  imports: [ListaAvisos, RouterOutlet, StatusConexao, AtualizacaoDisponivel],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  imports: [AtualizacaoDisponivel, Confirmacao, ListaAvisos, RouterOutlet, StatusConexao],
   template: `
-    <router-outlet></router-outlet>
-    <app-status-conexao></app-status-conexao>
-    <app-atualizacao-disponivel></app-atualizacao-disponivel>
-    <app-lista-avisos></app-lista-avisos>
+    <router-outlet />
+    <app-status-conexao />
+    <app-atualizacao-disponivel />
+    <app-lista-avisos />
+    <app-confirmacao />
   `,
 })
-export class App {
-  private atualizacaoService = inject(Atualizacao);
-}
+export class App {}

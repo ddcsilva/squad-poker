@@ -23,14 +23,14 @@ export class Atualizacao {
       this.swUpdate.versionUpdates
         .pipe(
           filter((evt): evt is VersionReadyEvent => evt.type === 'VERSION_READY'),
-          takeUntilDestroyed(),
+          takeUntilDestroyed()
         )
         .subscribe(() => {
           this.atualizacaoDisponivel.set(true);
         });
     }
   }
-  
+
   atualizarParaNovaVersao(): Promise<boolean> {
     if (!this.swUpdate.isEnabled) {
       return Promise.resolve(false);

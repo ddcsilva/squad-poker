@@ -1,33 +1,34 @@
-import { Component, inject, input, output, ChangeDetectionStrategy } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { Rodada } from '@domain/sala/sala.model';
-import { SafeHtml } from '@angular/platform-browser';
-import { Icones } from '@shared/ui/icone/icones';
+import { Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { Avisos } from '@shared/ui/avisos/avisos';
+import { Botao } from '@shared/ui/botao/botao';
+import { CartaPoker } from '@shared/ui/carta-poker/carta-poker';
+import { Icone } from '@shared/ui/icone/icone';
+import { SalaStore } from '../../sala-store';
 
 @Component({
-    selector: 'app-lista-rodadas',
-    imports: [DatePipe],
-    changeDetection: ChangeDetectionStrategy.Eager,
-    templateUrl: './lista-rodadas.html'
+  selector: 'app-lista-rodadas',
+  imports: [Botao, CartaPoker, DatePipe, Icone, RouterLink],
+  templateUrl: './lista-rodadas.html',
 })
 export class ListaRodadas {
-  private iconesService = inject(Icones);
+  protected readonly store = inject(SalaStore);
+  private readonly avisos = inject(Avisos);
 
-  readonly rodadas = input<Rodada[]>([]);
-  readonly exportandoPDF = input<boolean>(false);
+  protected readonly recentes = computed(() => [...this.store.rodadas()].reverse());
+  protected readonly exportando = signal(false);
 
-  readonly selecionarRodada = output<Rodada>();
-  readonly exportarHistorico = output<void>();
-
-  get iconeDownload(): SafeHtml {
-    return this.iconesService.iconeDownload;
-  }
-
-  get iconeCarregando(): SafeHtml {
-    return this.iconesService.iconeCarregando;
-  }
-
-  trackByRodadaNumero(index: number, rodada: Rodada): number {
-    return rodada.numero;
+  protected async exportar(): Promise<void> {
+    this.exportando.set(true);
+    try {
+      const { baixarPdf } = await import('../exportacao/pdf-historico');
+      await baixarPdf(this.store.rodadas(), this.store.sala()!);
+    } catch (erro) {
+      console.error(erro);
+      this.avisos.mostrar('Não foi possível gerar o PDF. Tente de novo.', { tipo: 'erro' });
+    } finally {
+      this.exportando.set(false);
+    }
   }
 }

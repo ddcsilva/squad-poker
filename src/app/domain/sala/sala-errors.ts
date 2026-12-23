@@ -1,9 +1,6 @@
-/** Erro com mensagem pronta para mostrar à pessoa. */
-export class SalaError extends Error {
-  override name = 'SalaError';
-}
+import { ErroAmigavel } from '@core/erros/erro-amigavel';
 
-export class SalaNaoEncontradaError extends SalaError {
+export class SalaNaoEncontradaError extends ErroAmigavel {
   override name = 'SalaNaoEncontradaError';
 
   constructor() {
@@ -11,20 +8,14 @@ export class SalaNaoEncontradaError extends SalaError {
   }
 }
 
-export class SalaEncerradaError extends SalaError {
+export class SalaEncerradaError extends ErroAmigavel {
   override name = 'SalaEncerradaError';
 
   constructor() {
-    super('Esta sala já foi encerrada pelo moderador.');
+    super('O moderador já encerrou esta sala.');
   }
 }
 
-export class OperacaoInvalidaError extends SalaError {
+export class OperacaoInvalidaError extends ErroAmigavel {
   override name = 'OperacaoInvalidaError';
-}
-
-const MENSAGEM_PADRAO = 'Algo deu errado. Tente de novo.';
-
-export function mensagemDoErro(erro: unknown): string {
-  return erro instanceof SalaError ? erro.message : MENSAGEM_PADRAO;
 }

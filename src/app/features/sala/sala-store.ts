@@ -1,12 +1,14 @@
 import { computed, inject, Resource, resource, Service, Signal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { mensagemDoErro } from '@core/erros/erro-amigavel';
 import { Sessao } from '@core/sessao/sessao';
-import { mensagemDoErro, SalaNaoEncontradaError } from '@domain/sala/sala-errors';
+import { codigoSalaValido } from '@domain/sala/codigo-sala';
+import { OperacaoInvalidaError, SalaNaoEncontradaError } from '@domain/sala/sala-errors';
 import { RodadaConcluida, SalaRepository } from '@domain/sala/sala-repository';
-import { Participante } from '@domain/sala/sala.model';
+import { Participante, VotoDaRodada } from '@domain/sala/sala.model';
 import { apurar } from '@domain/sala/votacao';
 import { Avisos } from '@shared/ui/avisos/avisos';
-import { scan } from 'rxjs';
+import { scan, throwError } from 'rxjs';
 
 export interface ParticipanteNaSala extends Participante {
   dono: boolean;
@@ -34,7 +36,8 @@ export class SalaStore {
 
   private readonly salaRemota = rxResource({
     params: () => (this.uid.hasValue() ? this.origemDoCodigo()?.() : undefined),
-    stream: ({ params: codigo }) => this.repositorio.observarSala(codigo),
+    stream: ({ params: codigo }) =>
+      codigoSalaValido(codigo) ? this.repositorio.observarSala(codigo) : throwError(() => new SalaNaoEncontradaError()),
   });
 
   readonly sala = computed(() => valorDe(this.salaRemota));
@@ -53,14 +56,12 @@ export class SalaStore {
     params: () => this.codigoAberto(),
     stream: ({ params: codigo }) => {
       const uid = this.uid.value();
-      return this.repositorio
-        .observarParticipantes(codigo)
-        .pipe(
-          scan(({ jaEntrei }, lista) => ({ lista, jaEntrei: jaEntrei || lista.some(({ id }) => id === uid) }), {
-            lista: [] as Participante[],
-            jaEntrei: false,
-          })
-        );
+      return this.repositorio.observarParticipantes(codigo).pipe(
+        scan(({ jaEntrei }, lista) => ({ lista, jaEntrei: jaEntrei || lista.some(({ id }) => id === uid) }), {
+          lista: [] as Participante[],
+          jaEntrei: false,
+        })
+      );
     },
   });
 
@@ -103,7 +104,13 @@ export class SalaStore {
   readonly votantes = computed(() => this.participantes().filter(({ tipo }) => tipo === 'participante'));
   readonly faltamVotar = computed(() => this.votantes().filter(({ votou }) => !votou));
 
-  readonly apuracao = computed(() => apurar(this.participantes().flatMap(({ voto }) => voto ?? [])));
+  /** Vazia até a revelação. */
+  readonly votosDaRodada = computed<VotoDaRodada[]>(() =>
+    this.participantes().flatMap(({ id, nome, cor, voto }) =>
+      voto ? [{ participanteId: id, nome, cor, valor: voto }] : []
+    )
+  );
+  readonly apuracao = computed(() => apurar(this.votosDaRodada().map(({ valor }) => valor)));
   /** A escolhida pelo moderador ou, na falta dela, a sugerida pelos votos. */
   readonly pontuacao = computed(() => this.sala()?.pontuacaoFinal || this.apuracao().sugestao);
   readonly votosCarregados = computed(() => this.votosRevelados.hasValue());
@@ -136,9 +143,7 @@ export class SalaStore {
       numero: sala.rodada,
       descricao: sala.descricao,
       pontuacaoFinal: this.pontuacao(),
-      votos: this.participantes().flatMap(({ id, nome, cor, voto }) =>
-        voto ? [{ participanteId: id, nome, cor, valor: voto }] : []
-      ),
+      votos: this.votosDaRodada(),
     };
   });
 
@@ -179,10 +184,13 @@ export class SalaStore {
     return this.executar(codigo => this.repositorio.definirPontuacao(codigo, pontuacao));
   }
 
-  async iniciarRodada(descricao: string): Promise<boolean> {
-    const concluida = this.rodadaConcluida();
-    if (!concluida) return false;
-    return this.executar(codigo => this.repositorio.iniciarRodada(codigo, descricao, concluida));
+  /** Guarda a rodada atual no histórico e começa outra. Falha com erro, para o formulário mostrar o motivo. */
+  iniciarRodada(descricao: string): Promise<void> {
+    return this.gravar(codigo => {
+      const concluida = this.rodadaConcluida();
+      if (!concluida) throw new OperacaoInvalidaError('Os votos ainda estão carregando. Tente de novo.');
+      return this.repositorio.iniciarRodada(codigo, descricao, concluida);
+    });
   }
 
   encerrar(): Promise<boolean> {
@@ -206,16 +214,22 @@ export class SalaStore {
 
   /** Devolve false, e avisa o motivo, quando a ação falha. */
   private async executar(acao: (codigo: string) => Promise<void>): Promise<boolean> {
-    const codigo = this.codigoAberto();
-    if (!codigo || this.ocupado()) return false;
-
-    this._ocupado.set(true);
     try {
-      await acao(codigo);
+      await this.gravar(acao);
       return true;
     } catch (erro) {
       this.avisarErro(erro);
       return false;
+    }
+  }
+
+  private async gravar(acao: (codigo: string) => Promise<void>): Promise<void> {
+    const codigo = this.codigoAberto();
+    if (!codigo || this.ocupado()) throw new OperacaoInvalidaError('Espere a ação anterior terminar.');
+
+    this._ocupado.set(true);
+    try {
+      await acao(codigo);
     } finally {
       this._ocupado.set(false);
     }

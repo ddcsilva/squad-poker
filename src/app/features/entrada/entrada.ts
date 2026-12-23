@@ -1,120 +1,87 @@
-import { Component, OnInit, computed, inject, input, signal, ChangeDetectionStrategy } from '@angular/core';
-
-import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
-import { SafeHtml } from '@angular/platform-browser';
-import { Icones } from '@shared/ui/icone/icones';
-import { normalizarCodigoSala } from '@domain/sala/codigo-sala';
-import { mensagemDoErro } from '@domain/sala/sala-errors';
+import { Component, computed, inject, injectAsync, input, linkedSignal, onIdle } from '@angular/core';
+import { form, FormField, FormRoot, hidden, TreeValidationResult } from '@angular/forms/signals';
+import { Router, RouterLink } from '@angular/router';
+import { Armazenamento } from '@core/armazenamento/armazenamento';
+import { mensagemDoErro } from '@core/erros/erro-amigavel';
+import { formatarCodigoSala, normalizarCodigoSala } from '@domain/sala/codigo-sala';
+import { SalaEncerradaError, SalaNaoEncontradaError } from '@domain/sala/sala-errors';
+import { TipoParticipacao } from '@domain/sala/sala.model';
 import { limparTexto, validarCodigo, validarDescricao, validarNome } from '@domain/sala/validacao';
-import { AcessoSala } from './acesso-sala';
+import { focarPrimeiroErro, validarTexto } from '@shared/formulario/formulario';
+import { Avisos } from '@shared/ui/avisos/avisos';
+import { Botao } from '@shared/ui/botao/botao';
+import { CampoTexto } from '@shared/ui/campo-texto/campo-texto';
+import { Icone } from '@shared/ui/icone/icone';
 
+interface DadosEntrada {
+  nome: string;
+  tipo: TipoParticipacao;
+  descricao: string;
+  codigo: string;
+}
+
+/** Tela inicial: cria uma sala ou entra em uma existente. */
 @Component({
-    selector: 'app-entrada',
-    imports: [FormsModule],
-    changeDetection: ChangeDetectionStrategy.Eager,
-    templateUrl: './entrada.html'
+  selector: 'app-entrada',
+  imports: [Botao, CampoTexto, FormField, FormRoot, Icone, RouterLink],
+  templateUrl: './entrada.html',
 })
-export class Entrada implements OnInit {
-  private iconesService = inject(Icones);
-  private acesso = inject(AcessoSala);
-  private router = inject(Router);
+export class Entrada {
+  private readonly router = inject(Router);
+  private readonly avisos = inject(Avisos);
+  private readonly armazenamento = inject(Armazenamento);
+  private readonly acesso = injectAsync(() => import('./acesso-sala').then(m => m.AcessoSala), { prefetch: onIdle });
 
-  /** Código vindo do convite, em /?sala=CODIGO. */
+  /** Código do convite, em /?sala=CODIGO. Presente, mesmo vazio, mostra a entrada em uma sala. */
   readonly sala = input<string>();
+  protected readonly entrando = computed(() => this.sala() !== undefined);
 
-  modo = signal<'criar' | 'entrar'>('criar');
-  nomeUsuario = signal<string>('');
-  tipoUsuario = signal<'participante' | 'espectador'>('participante');
-  descricaoSala = signal<string>('');
-  codigoSala = signal<string>('');
-  criandoSala = signal<boolean>(false);
-  entrandoSala = signal<boolean>(false);
-  erroMensagem = signal<string | null>(null);
-  tempoErroExibicao = 4000;
+  private readonly dados = linkedSignal<string, DadosEntrada>({
+    source: () => formatarCodigoSala(normalizarCodigoSala(this.sala() ?? '')),
+    computation: (codigo, anterior) => ({ ...(anterior?.value ?? this.dadosIniciais()), codigo }),
+  });
 
-  botaoCriarHabilitado = computed(
-    () => !this.criandoSala() && this.nomeUsuario().trim() !== '' && this.descricaoSala().trim() !== ''
+  protected readonly formulario = form(
+    this.dados,
+    campos => {
+      validarTexto(campos.nome, validarNome);
+      validarTexto(campos.descricao, validarDescricao);
+      validarTexto(campos.codigo, validarCodigo);
+      hidden(campos.descricao, () => this.entrando());
+      hidden(campos.codigo, () => !this.entrando());
+    },
+    { submission: { action: () => this.enviar(), onInvalid: focarPrimeiroErro } }
   );
 
-  botaoEntrarHabilitado = computed(
-    () => !this.entrandoSala() && this.nomeUsuario().trim() !== '' && this.codigoSala().trim() !== ''
-  );
+  private async enviar(): Promise<TreeValidationResult> {
+    const { nome, tipo, descricao, codigo } = this.dados();
+    const pessoa = { nome: limparTexto(nome), tipo };
+    this.armazenamento.gravar('nome', pessoa.nome);
+    this.armazenamento.gravar('tipo', tipo);
 
-  get iconeCarregando(): SafeHtml {
-    return this.iconesService.iconeCarregando;
-  }
-
-  ngOnInit(): void {
-    const codigo = this.sala();
-    if (codigo) {
-      this.modo.set('entrar');
-      this.codigoSala.set(codigo);
-    }
-  }
-
-  alternarModo(novoModo: 'criar' | 'entrar'): void {
-    this.modo.set(novoModo);
-  }
-
-  selecionarTipoUsuario(tipo: 'participante' | 'espectador'): void {
-    this.tipoUsuario.set(tipo);
-  }
-
-  atualizarNome(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    this.nomeUsuario.set(input.value);
-  }
-
-  atualizarDescricao(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    this.descricaoSala.set(input.value);
-  }
-
-  atualizarCodigo(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    this.codigoSala.set(input.value);
-  }
-
-  mostrarErro(mensagem: string): void {
-    this.erroMensagem.set(mensagem);
-    setTimeout(() => {
-      this.erroMensagem.set(null);
-    }, this.tempoErroExibicao);
-  }
-
-  async criarSala(): Promise<void> {
-    const erro = validarNome(this.nomeUsuario()) ?? validarDescricao(this.descricaoSala());
-    if (erro) return this.mostrarErro(erro);
-
-    this.criandoSala.set(true);
     try {
-      const codigo = await this.acesso.criar(this.pessoa(), limparTexto(this.descricaoSala()));
-      await this.router.navigate(['/sala', codigo]);
-    } catch (error) {
-      this.mostrarErro(mensagemDoErro(error));
-    } finally {
-      this.criandoSala.set(false);
+      const acesso = await this.acesso();
+      let destino = normalizarCodigoSala(codigo);
+      if (this.entrando()) await acesso.entrar(pessoa, destino);
+      else destino = await acesso.criar(pessoa, limparTexto(descricao));
+      await this.router.navigate(['/sala', destino]);
+    } catch (erro) {
+      if (erro instanceof SalaNaoEncontradaError || erro instanceof SalaEncerradaError) {
+        return { kind: 'sala', message: erro.message, fieldTree: this.formulario.codigo };
+      }
+      console.error(erro);
+      this.avisos.mostrar(mensagemDoErro(erro), { tipo: 'erro' });
     }
+    return undefined;
   }
 
-  async entrarEmSala(): Promise<void> {
-    const erro = validarNome(this.nomeUsuario()) ?? validarCodigo(this.codigoSala());
-    if (erro) return this.mostrarErro(erro);
-
-    this.entrandoSala.set(true);
-    try {
-      const codigo = normalizarCodigoSala(this.codigoSala());
-      await this.acesso.entrar(this.pessoa(), codigo);
-      await this.router.navigate(['/sala', codigo]);
-    } catch (error) {
-      this.mostrarErro(mensagemDoErro(error));
-    } finally {
-      this.entrandoSala.set(false);
-    }
-  }
-
-  private pessoa() {
-    return { nome: limparTexto(this.nomeUsuario()), tipo: this.tipoUsuario() };
+  /** Quem já usou o app encontra o nome e o tipo de participação da última vez. */
+  private dadosIniciais(): DadosEntrada {
+    return {
+      nome: this.armazenamento.ler('nome') ?? '',
+      tipo: this.armazenamento.ler('tipo') === 'espectador' ? 'espectador' : 'participante',
+      descricao: '',
+      codigo: '',
+    };
   }
 }

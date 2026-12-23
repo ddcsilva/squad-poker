@@ -1,12 +1,10 @@
-import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, OnDestroy } from '@angular/core';
 
 import { signal } from '@angular/core';
 
 @Component({
-    selector: 'app-status-conexao',
-    imports: [],
-    changeDetection: ChangeDetectionStrategy.Eager,
-    templateUrl: './status-conexao.html'
+  selector: 'app-status-conexao',
+  templateUrl: './status-conexao.html',
 })
 export class StatusConexao implements OnInit, OnDestroy {
   estaOnline = signal(navigator.onLine);

@@ -1,53 +1,40 @@
-<div class="animate-fade-in">
-  <!-- Cabeçalho do histórico -->
-  <div class="flex justify-between items-center mb-4">
-    <h3 class="text-lg font-medium text-gray-800">Histórico de Rodadas</h3>
-    @if (rodadas().length > 0) {
-      <button
-        (click)="exportarHistorico.emit()"
-        class="text-sm bg-poker-blue text-white px-3 py-1.5 rounded-md flex items-center"
-        [disabled]="exportandoPDF()">
-        @if (!exportandoPDF()) {
-          <span [innerHTML]="iconeDownload"></span>
+<section class="px-4 py-6 sm:px-6" aria-labelledby="titulo-historico">
+  <div class="flex min-h-11 flex-wrap items-center justify-between gap-3">
+    <h2 id="titulo-historico" class="text-lg font-medium">Rodadas concluídas</h2>
+    @if (recentes().length) {
+      <button appBotao="secundario" type="button" [ocupado]="exportando()" (click)="exportar()">
+        @if (!exportando()) {
+          <app-icone nome="baixar" />
         }
-        @if (exportandoPDF()) {
-          <span [innerHTML]="iconeCarregando"></span>
-        }
-        {{ exportandoPDF() ? 'Exportando...' : 'Exportar PDF' }}
+        Exportar PDF
       </button>
     }
   </div>
 
-  <!-- Lista de rodadas em grid -->
-  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-    @for (rodada of rodadas(); track trackByRodadaNumero($index, rodada)) {
-      <div
-        class="bg-white p-4 rounded-lg border border-gray-200 hover:border-poker-blue hover:shadow-md cursor-pointer transition-all"
-        (click)="selecionarRodada.emit(rodada)">
-        <!-- Cabeçalho da rodada -->
-        <div class="flex justify-between items-center mb-2">
-          <span class="font-medium text-poker-blue">Rodada {{ rodada.numero }}</span>
-          <span class="text-xs text-gray-500">{{ rodada.encerradaEm | date : 'dd/MM/yyyy HH:mm' }}</span>
-        </div>
-        <!-- Detalhes da rodada -->
-        <p class="text-sm text-gray-700 mb-2 line-clamp-1">{{ rodada.descricao }}</p>
-        <!-- Pontuação final -->
-        <div class="flex items-center space-x-1">
-          <span class="text-xs text-gray-500">Pontuação:</span>
-          <span class="px-2 py-0.5 bg-green-100 text-green-800 rounded-sm text-sm font-medium">{{
-            rodada.pontuacaoFinal || '-'
-          }}</span>
-        </div>
-      </div>
+  <ul class="mt-3 divide-y divide-borda">
+    @for (rodada of recentes(); track rodada.numero) {
+      <li>
+        <a class="group flex items-center gap-4 py-3" [routerLink]="[rodada.numero]">
+          <app-carta-poker class="w-11 text-lg group-hover:border-marca-texto" [valor]="rodada.pontuacaoFinal || '–'" />
+          <span class="min-w-0 flex-1">
+            <span class="line-clamp-2 font-medium wrap-anywhere group-hover:text-marca-texto">{{
+              rodada.descricao
+            }}</span>
+            <span class="text-sm text-texto-suave">
+              Rodada {{ rodada.numero }}, {{ rodada.encerradaEm | date: "dd/MM/yyyy 'às' HH:mm" }}
+            </span>
+          </span>
+          <span class="text-sm whitespace-nowrap text-texto-suave">
+            {{ rodada.votos.length }} {{ rodada.votos.length === 1 ? 'voto' : 'votos' }}
+          </span>
+        </a>
+      </li>
+    } @empty {
+      @if (store.rodadasCarregadas()) {
+        <li class="py-10 text-center text-texto-suave">
+          Nenhuma rodada concluída. Quando o moderador iniciar a próxima, o resultado desta aparece aqui.
+        </li>
+      }
     }
-
-    <!-- Mensagem quando não há histórico -->
-    @if (rodadas().length === 0) {
-      <div
-        class="col-span-full text-center py-12 text-gray-500 border-2 border-dashed border-gray-300 rounded-lg">
-        <p>Nenhuma rodada no histórico.</p>
-        <p class="text-sm mt-2">Complete uma rodada para vê-la aqui.</p>
-      </div>
-    }
-  </div>
-</div>
+  </ul>
+</section>

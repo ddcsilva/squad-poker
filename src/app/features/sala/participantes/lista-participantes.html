@@ -1,46 +1,45 @@
-<div class="bg-gray-50 rounded-lg p-4">
-  <h2 class="text-lg font-bold text-gray-700 mb-4">Participantes</h2>
+<section aria-labelledby="titulo-participantes">
+  <h2 id="titulo-participantes" class="text-lg font-medium">
+    Participantes
+    <span class="font-normal text-texto-suave">{{ participantes().length }}</span>
+  </h2>
 
-  @if (participantes().length === 0) {
-    <div class="text-center p-4 text-gray-500">Nenhum participante na sala</div>
-  }
-
-  @for (jogador of participantes(); track trackByJogadorId($index, jogador)) {
-    <div
-      class="bg-white rounded-md p-3 mb-2 flex items-center animate-fade-in">
-      <!-- Avatar com primeira letra e cor -->
-      <div
-        [style.background-color]="jogador.cor"
-        class="w-8 h-8 rounded-full flex items-center justify-center text-white font-bold mr-3">
-        {{ obterInicialNome(jogador.nome) }}
-      </div>
-      <!-- Nome e status -->
-      <div class="flex-1">
-        <div class="font-medium flex items-center">
-          {{ jogador.nome }}
-          @if (ehDonoDaSala(jogador)) {
-            <span class="ml-1 inline-flex items-center align-middle" title="Criador da sala">
-              <span [innerHTML]="iconeCoroa"></span>
-            </span>
+  <ul class="mt-2">
+    @for (participante of participantes(); track participante.id) {
+      <li class="flex min-h-14 items-center gap-3">
+        <app-avatar [nome]="participante.nome" [cor]="participante.cor" />
+        <div class="min-w-0 flex-1">
+          <p class="flex items-center gap-1.5">
+            <span class="truncate font-medium">{{ participante.nome }}</span>
+            @if (participante.id === meuId()) {
+              <span class="text-texto-suave">(você)</span>
+            }
+            @if (participante.dono) {
+              <app-icone nome="coroa" class="text-coroa" title="Moderador" />
+              <span class="sr-only">Moderador</span>
+            }
+          </p>
+          @if (participante.tipo === 'espectador') {
+            <p class="text-sm text-texto-suave">Espectador</p>
+          } @else if (mostrarVotos() && participante.votou) {
+            <p class="text-sm text-sucesso">
+              <app-icone nome="certo" />
+              Votou
+            </p>
+          } @else if (mostrarVotos()) {
+            <p class="text-sm text-texto-suave">Não votou</p>
           }
         </div>
-        <div class="text-xs" [ngClass]="obterClasseStatus(jogador)">
-          {{ obterStatusTexto(jogador) }}
-        </div>
-      </div>
-      <!-- Tipo de jogador -->
-      <div class="text-xs bg-gray-100 px-2 py-1 rounded-sm">
-        {{ obterTipoTexto(jogador) }}
-      </div>
-      <!-- Botão remover (visível apenas para o dono da sala) -->
-      @if (podeRemoverJogador(jogador)) {
-        <button
-          class="ml-2 text-red-500 hover:text-red-700 p-1"
-          (click)="aoRemoverJogador(jogador.id)"
-          title="Remover participante">
-          <span [innerHTML]="iconeExcluir"></span>
-        </button>
-      }
-    </div>
-  }
-</div>
+        @if (podeRemover() && !participante.dono) {
+          <button
+            type="button"
+            class="grid size-11 place-items-center rounded-lg text-texto-suave hover:bg-nevoa hover:text-perigo-texto"
+            [attr.aria-label]="'Remover ' + participante.nome"
+            (click)="remover.emit(participante)">
+            <app-icone nome="fechar" />
+          </button>
+        }
+      </li>
+    }
+  </ul>
+</section>

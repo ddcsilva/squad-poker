@@ -1,23 +1,17 @@
-import { Component, inject, input, output, ChangeDetectionStrategy } from '@angular/core';
+import { Component, input } from '@angular/core';
+import { ValorCarta } from './valor-carta';
 
-import { SafeHtml } from '@angular/platform-browser';
-import { Icones } from '../icone/icones';
-
+/** Frente de uma carta. A largura e o tamanho do número vêm de quem a usa; a proporção é sempre a de um baralho. */
 @Component({
-    selector: 'app-carta-poker',
-    imports: [],
-    changeDetection: ChangeDetectionStrategy.Eager,
-    templateUrl: './carta-poker.html'
+  selector: 'app-carta-poker',
+  imports: [ValorCarta],
+  template: `<app-valor-carta [valor]="valor()" />`,
+  host: {
+    class: 'grid aspect-5/7 place-items-center rounded-lg border font-medium tabular-nums',
+    '[class]': 'destaque() ? "border-marca-texto bg-nevoa text-marca-texto" : "border-borda bg-superficie"',
+  },
 })
 export class CartaPoker {
-  private iconesService = inject(Icones);
-
   readonly valor = input.required<string>();
-  readonly selecionado = input(false);
-  readonly desabilitado = input(false);
-  readonly selecionar = output<string>();
-
-  get iconeSelecionado(): SafeHtml {
-    return this.iconesService.iconeSelecionado;
-  }
+  readonly destaque = input(false);
 }

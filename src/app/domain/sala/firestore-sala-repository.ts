@@ -1,9 +1,9 @@
 import { inject, Service } from '@angular/core';
+import { ErroAmigavel } from '@core/erros/erro-amigavel';
 import { FIRESTORE } from '@core/firebase/firebase';
 import { FirebaseError } from 'firebase/app';
 import {
   collection,
-  deleteDoc,
   doc,
   DocumentReference,
   DocumentSnapshot,
@@ -19,12 +19,15 @@ import {
 } from 'firebase/firestore';
 import { map, Observable } from 'rxjs';
 import { escolherCor } from './cores';
-import { OperacaoInvalidaError, SalaEncerradaError, SalaError, SalaNaoEncontradaError } from './sala-errors';
+import { OperacaoInvalidaError, SalaEncerradaError, SalaNaoEncontradaError } from './sala-errors';
 import type { RodadaConcluida, SalaRepository } from './sala-repository';
 import { Identificacao, Participante, Rodada, Sala, VotoDaRodada } from './sala.model';
 
 /**
  * Cada pessoa grava só os próprios documentos, então votos simultâneos não se sobrescrevem.
+ * O voto aparece na hora e é enviado quando houver conexão. As outras escritas são transações,
+ * que falham sem conexão em vez de esperar por ela.
+ *
  * O acesso é controlado por firestore.rules:
  *
  *   salas/{codigo}
@@ -63,20 +66,20 @@ export class FirestoreSalaRepository implements SalaRepository {
   }
 
   criar(codigo: string, descricao: string, dono: Identificacao): Promise<void> {
-    return traduzirErros(async () => {
-      const lote = writeBatch(this.firestore);
-      lote.set(this.refSala(codigo), {
-        donoId: dono.id,
-        descricao,
-        status: 'votando',
-        rodada: 1,
-        ciclo: 1,
-        pontuacaoFinal: '',
-        criadaEm: serverTimestamp(),
-      });
-      lote.set(this.refParticipante(codigo, dono.id), novoParticipante(dono, []));
-      await lote.commit();
-    });
+    return traduzirErros(() =>
+      runTransaction(this.firestore, async transacao => {
+        transacao.set(this.refSala(codigo), {
+          donoId: dono.id,
+          descricao,
+          status: 'votando',
+          rodada: 1,
+          ciclo: 1,
+          pontuacaoFinal: '',
+          criadaEm: serverTimestamp(),
+        });
+        transacao.set(this.refParticipante(codigo, dono.id), novoParticipante(dono, []));
+      })
+    );
   }
 
   entrar(codigo: string, pessoa: Identificacao): Promise<void> {
@@ -97,7 +100,11 @@ export class FirestoreSalaRepository implements SalaRepository {
   }
 
   removerParticipante(codigo: string, id: string): Promise<void> {
-    return traduzirErros(() => deleteDoc(this.refParticipante(codigo, id)));
+    return traduzirErros(() =>
+      this.alterar(codigo, async transacao => {
+        transacao.delete(this.refParticipante(codigo, id));
+      })
+    );
   }
 
   votar(codigo: string, ciclo: number, uid: string, valor: string | undefined): Promise<void> {
@@ -258,7 +265,7 @@ async function traduzirErros<T>(acao: () => Promise<T>): Promise<T> {
 }
 
 function traduzir(erro: unknown): unknown {
-  if (erro instanceof SalaError || !(erro instanceof FirebaseError)) return erro;
+  if (erro instanceof ErroAmigavel || !(erro instanceof FirebaseError)) return erro;
   switch (erro.code) {
     case 'permission-denied':
       return new OperacaoInvalidaError('A sala mudou enquanto você fazia isso. Confira a tela e tente de novo.', {

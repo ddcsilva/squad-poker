@@ -1,0 +1,15 @@
+<label class="mb-1.5 block text-sm font-medium" [for]="id">{{ rotulo() }}</label>
+<input
+  #entrada
+  type="text"
+  class="w-full rounded-lg border border-contorno bg-superficie px-3.5 py-2.5 placeholder:text-texto-suave aria-invalid:border-perigo-texto"
+  [id]="id"
+  [value]="value()"
+  [placeholder]="exemplo()"
+  [attr.autocomplete]="preenchimento()"
+  [attr.aria-invalid]="erro() ? true : null"
+  [attr.aria-describedby]="erro() ? id + '-erro' : null"
+  (input)="value.set(entrada.value)" />
+@if (erro(); as mensagem) {
+  <p class="mt-1.5 text-sm text-perigo-texto" [id]="id + '-erro'">{{ mensagem }}</p>
+}

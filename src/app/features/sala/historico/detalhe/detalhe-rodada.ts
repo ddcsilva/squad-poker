@@ -1,42 +1,38 @@
-import { Component, inject, input, output, ChangeDetectionStrategy } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { Rodada } from '@domain/sala/sala.model';
-import { SafeHtml } from '@angular/platform-browser';
-import { Icones } from '@shared/ui/icone/icones';
+import { Component, computed, inject, input, numberAttribute, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { Avisos } from '@shared/ui/avisos/avisos';
+import { Botao } from '@shared/ui/botao/botao';
+import { Icone } from '@shared/ui/icone/icone';
+import { PontuacaoFinal } from '../../resultado/pontuacao-final';
+import { ResultadoVotacao } from '../../resultado/resultado-votacao';
+import { SalaStore } from '../../sala-store';
 
 @Component({
-    selector: 'app-detalhe-rodada',
-    imports: [DatePipe],
-    changeDetection: ChangeDetectionStrategy.Eager,
-    templateUrl: './detalhe-rodada.html'
+  selector: 'app-detalhe-rodada',
+  imports: [Botao, DatePipe, Icone, PontuacaoFinal, ResultadoVotacao, RouterLink],
+  templateUrl: './detalhe-rodada.html',
 })
 export class DetalheRodada {
-  private iconesService = inject(Icones);
+  protected readonly store = inject(SalaStore);
+  private readonly avisos = inject(Avisos);
 
-  readonly rodada = input.required<Rodada>();
-  readonly donoId = input<string>('');
-  readonly exportandoPNG = input<boolean>(false);
+  /** Vem do endereço: /sala/:codigo/historico/:numero. */
+  readonly numero = input.required({ transform: numberAttribute });
 
-  readonly voltar = output<void>();
-  readonly exportar = output<void>();
+  protected readonly rodada = computed(() => this.store.rodadas().find(({ numero }) => numero === this.numero()));
+  protected readonly exportando = signal(false);
 
-  get iconeVoltar(): SafeHtml {
-    return this.iconesService.iconeVoltar;
-  }
-
-  get iconeDownload(): SafeHtml {
-    return this.iconesService.iconeDownload;
-  }
-
-  get iconeCarregando(): SafeHtml {
-    return this.iconesService.iconeCarregando;
-  }
-
-  get iconeCoroa(): SafeHtml {
-    return this.iconesService.iconeCoroa;
-  }
-
-  obterInicialNome(nome: string): string {
-    return nome.charAt(0).toUpperCase();
+  protected async exportar(): Promise<void> {
+    this.exportando.set(true);
+    try {
+      const { baixarImagem } = await import('../exportacao/imagem-rodada');
+      await baixarImagem(this.rodada()!, this.store.sala()!);
+    } catch (erro) {
+      console.error(erro);
+      this.avisos.mostrar('Não foi possível gerar a imagem. Tente de novo.', { tipo: 'erro' });
+    } finally {
+      this.exportando.set(false);
+    }
   }
 }

@@ -1,0 +1,65 @@
+@if (store.sala(); as sala) {
+  <div class="grid gap-x-10 gap-y-8 px-4 py-6 sm:px-6 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+    <!-- No celular a votação vem antes da lista; em telas largas, a lista fica à esquerda. -->
+    <section class="md:order-last" aria-labelledby="titulo-rodada">
+      @switch (sala.status) {
+        @case ('votando') {
+          <div class="mb-5 flex flex-wrap items-baseline justify-between gap-x-4">
+            <h2 id="titulo-rodada" class="text-lg font-medium">Rodada {{ sala.rodada }}</h2>
+            <p class="text-texto-suave" role="status">{{ orientacao() }}</p>
+          </div>
+
+          @if (store.eu()?.tipo === 'participante') {
+            <app-baralho class="mb-6" [escolhida]="store.meuVoto()" (escolher)="store.votar($event)" />
+          }
+
+          <p class="text-sm text-texto-suave" role="status">
+            @if (votaram() && votaram() === store.votantes().length) {
+              Todos votaram
+            } @else {
+              {{ votaram() }} de {{ store.votantes().length }} votaram
+            }
+          </p>
+          <div class="mt-1.5 h-2 overflow-hidden rounded-full bg-nevoa">
+            <div
+              class="h-full rounded-full bg-marca transition-[width]"
+              [style.width.%]="(votaram() / (store.votantes().length || 1)) * 100"></div>
+          </div>
+        }
+        @case ('revelada') {
+          <h2 id="titulo-rodada" class="mb-5 text-lg font-medium">Resultado da rodada {{ sala.rodada }}</h2>
+          @if (store.votosCarregados()) {
+            <app-resultado-votacao [votos]="store.votosDaRodada()">
+              @if (store.souDono()) {
+                <app-editar-pontuacao />
+              } @else {
+                <app-pontuacao-final [pontuacao]="store.pontuacao()" />
+              }
+            </app-resultado-votacao>
+          }
+        }
+        @case ('encerrada') {
+          <h2 id="titulo-rodada" class="text-lg font-medium">Sala encerrada</h2>
+          <p class="mt-1 text-texto-suave">
+            O moderador encerrou esta sala. O histórico das rodadas continua disponível.
+          </p>
+          <div class="mt-6 flex flex-wrap gap-3">
+            <a appBotao routerLink="historico">Ver histórico</a>
+            <a appBotao="secundario" routerLink="/">Voltar ao início</a>
+          </div>
+        }
+      }
+
+      @if (store.souDono() && sala.status !== 'encerrada') {
+        <app-controles-moderacao class="mt-8 block border-t border-borda pt-5" />
+      }
+    </section>
+
+    <app-lista-participantes
+      [participantes]="store.participantes()"
+      [meuId]="store.eu()?.id"
+      [mostrarVotos]="sala.status !== 'encerrada'"
+      [podeRemover]="store.souDono() && sala.status !== 'encerrada'"
+      (remover)="remover($event)" />
+  </div>
+}

@@ -1,0 +1,22 @@
+<label class="block" title="Mudar a pontuação final">
+  <span class="relative block">
+    <input
+      #entrada
+      type="text"
+      inputmode="decimal"
+      autocomplete="off"
+      maxlength="6"
+      placeholder="–"
+      class="aspect-5/7 w-full rounded-xl bg-marca text-center font-medium text-white tabular-nums placeholder:text-white"
+      [class]="texto().length > 2 ? 'text-3xl' : 'text-5xl'"
+      [value]="texto()"
+      [attr.aria-invalid]="invalida() || null"
+      [attr.aria-describedby]="invalida() ? 'erro-pontuacao' : null"
+      (change)="salvar(entrada.value)" />
+    <app-icone nome="lapis" class="pointer-events-none absolute end-2.5 top-2.5 text-white" />
+  </span>
+  <span class="mt-2 block text-center text-sm font-medium">Pontuação final</span>
+</label>
+@if (invalida()) {
+  <p id="erro-pontuacao" class="mt-1 text-sm text-perigo-texto" role="alert">Use um número de 0 a 100 ou uma carta.</p>
+}

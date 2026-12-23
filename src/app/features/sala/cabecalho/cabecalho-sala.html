@@ -1,67 +1,30 @@
-<div class="w-full bg-linear-to-r from-poker-light to-white border-b p-2 sm:p-4">
-  <!-- Container principal com flex-col no mobile e row no desktop -->
-  <div class="flex flex-col sm:flex-row items-center sm:items-start gap-3 sm:gap-0">
-    <!-- Grupo da esquerda: Logo + Copiar -->
-    <div class="flex flex-col items-center sm:items-start">
-      <span class="font-bold text-poker-blue text-lg sm:text-2xl">♠️ Squad Poker</span>
-      <button
-        (click)="aoCopiarCodigo()"
-        class="flex items-center gap-1 mt-1 px-2 py-1 text-xs text-poker-blue hover:bg-blue-50 rounded-sm transition-colors"
-        aria-label="Copiar código da sala">
-        <span class="text-sm">📋</span>
-        <span class="opacity-75">Copiar ID da sala</span>
-        @if (copiado()) {
-          <span class="text-green-600 ml-1 animate-fade-in">Copiado!</span>
-        }
+<header class="flex flex-wrap items-center gap-x-4 gap-y-1 bg-nevoa px-4 py-2 sm:px-6 sm:py-3">
+  <p class="text-xl font-medium text-marca-texto">
+    <app-icone nome="espada" />
+    Squad Poker
+  </p>
+
+  @if (store.situacao() === 'dentro') {
+    <div class="order-last flex w-full items-center gap-1 sm:order-none sm:w-auto">
+      <p>
+        <span class="sr-only">Código da sala</span>
+        <span class="font-medium tracking-wide tabular-nums">{{ codigo() }}</span>
+      </p>
+      <button appBotao="discreto" type="button" (click)="copiarConvite()">
+        <app-icone nome="link" />
+        Copiar convite
       </button>
     </div>
 
-    <!-- Grupo da direita: Status + Avatar + Sair -->
-    <div class="flex items-center gap-3 sm:ml-auto">
-      <!-- Status da sala -->
-      <span
-        class="flex items-center text-sm font-medium"
-        [ngClass]="encerrada() ? 'text-red-600' : 'text-green-600'">
-        <span>{{ encerrada() ? '🔴 Sala Encerrada' : '🟢 Sala Ativa' }}</span>
-      </span>
-
-      <!-- Avatar -->
-      @if (usuario(); as usr) {
-        <div class="flex items-center">
-          <div
-            [style.background-color]="usr.cor"
-            class="w-7 h-7 rounded-full flex items-center justify-center text-white font-bold text-sm shadow-xs">
-            {{ obterInicialNome(usr.nome) }}
-          </div>
-        </div>
+    <div class="ms-auto flex items-center gap-1">
+      @if (store.eu(); as eu) {
+        <app-avatar [nome]="eu.nome" [cor]="eu.cor" />
+        <span class="max-w-40 truncate max-sm:sr-only">{{ eu.nome }}</span>
       }
-
-      <!-- Botão Sair -->
-      <button
-        class="px-3 py-1.5 text-sm bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-md transition-colors"
-        (click)="abrirModalSair()"
-        aria-label="Sair da sala">
+      <button appBotao="discreto" type="button" [disabled]="store.ocupado()" (click)="sair()">
+        <app-icone nome="sair" />
         Sair
       </button>
     </div>
-  </div>
-</div>
-
-<!-- Descrição da votação em destaque -->
-<div class="px-3 sm:px-6 py-2 sm:py-3 bg-gray-50 border-b">
-  <h2 class="text-base sm:text-lg font-semibold text-gray-800 text-center">
-    {{ descricaoVotacao() }}
-  </h2>
-</div>
-
-<!-- Modal de confirmação -->
-<app-confirmacao
-  [visivel]="modalSairVisivel"
-  [titulo]="ehDono() ? 'Encerrar Sala' : 'Sair da Sala'"
-  [mensagem]="obterMensagemSair()"
-  [textoBotaoConfirmar]="ehDono() ? 'Sim, Encerrar Sala' : 'Sim, Sair'"
-  [tipoBotaoConfirmar]="obterTipoBotaoSair()"
-  (confirmar)="confirmarSair()"
-  (cancelar)="fecharModalSair()"
-  (fechar)="fecharModalSair()">
-</app-confirmacao>
+  }
+</header>

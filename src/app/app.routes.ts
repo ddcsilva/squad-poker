@@ -1,7 +1,12 @@
 import { Routes } from '@angular/router';
 
 export const routes: Routes = [
-  { path: '', loadComponent: () => import('@features/entrada/entrada').then(m => m.Entrada) },
-  { path: 'sala/:codigo', loadComponent: () => import('@features/sala/sala').then(m => m.Sala) },
+  {
+    path: '',
+    pathMatch: 'full',
+    title: 'Squad Poker',
+    loadComponent: () => import('@features/entrada/entrada').then(m => m.Entrada),
+  },
+  { path: 'sala/:codigo', loadChildren: () => import('@features/sala/sala.routes').then(m => m.rotasDaSala) },
   { path: '**', redirectTo: '' },
 ];

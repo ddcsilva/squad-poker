@@ -1,105 +1,52 @@
-<!-- src/app/features/sala/sala.component.html -->
-<div class="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-  <div class="bg-white rounded-xl shadow-lg w-full max-w-6xl overflow-hidden">
-    <!-- Cabeçalho e informações da sala -->
-    <app-cabecalho-sala
-      [codigoSala]="codigo()"
-      [usuario]="store.eu()"
-      [encerrada]="store.sala()?.status === 'encerrada'"
-      [descricaoVotacao]="store.sala()?.descricao || ''"
-      [copiado]="copiado()"
-      [ehDono]="store.souDono()"
-      (copiarCodigo)="copiarCodigo()"
-      (sair)="sair()">
-    </app-cabecalho-sala>
+<div class="mx-auto flex min-h-dvh max-w-5xl flex-col sm:p-6">
+  <div class="flex-1 overflow-hidden border-borda bg-superficie sm:flex-none sm:rounded-2xl sm:border">
+    <app-cabecalho-sala />
 
-    <!-- Estado de carregamento e erro -->
-    <app-sala-carregamento
-      [carregando]="store.situacao() === 'carregando'"
-      [erro]="store.erro()?.mensagem"
-      (voltar)="router.navigate(['/'])">
-    </app-sala-carregamento>
-
-    <!-- Conteúdo quando sala está carregada -->
-    @if (store.situacao() === 'dentro' && store.sala(); as sala) {
-      <app-abas-sala [mostrandoHistorico]="mostrandoHistorico()" (alternarVisualizacao)="mostrarHistorico($event)">
-      </app-abas-sala>
-      <div class="p-6">
-        @if (!mostrandoHistorico()) {
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <app-lista-participantes
-              [participantes]="store.participantes()"
-              [permissaoRemover]="store.souDono() && sala.status !== 'encerrada'"
-              (removerJogador)="participanteParaRemover.set($event)">
-            </app-lista-participantes>
-            <div class="bg-white rounded-lg border border-gray-200 p-4 col-span-1 md:col-span-2">
-              @if (sala.status !== 'encerrada') {
-                <app-status-votacao
-                  [numeroRodada]="sala.rodada"
-                  [tipoUsuario]="store.eu()?.tipo"
-                  [voto]="store.meuVoto()"
-                  [votosRevelados]="sala.status === 'revelada'">
-                </app-status-votacao>
-                @if (sala.status === 'votando') {
-                  <app-baralho
-                    [cartasDisponiveis]="cartas"
-                    [valorSelecionado]="store.meuVoto()"
-                    [tipoUsuario]="store.eu()?.tipo || 'espectador'"
-                    [participantesQueVotaram]="store.votantes().length - store.faltamVotar().length"
-                    [totalParticipantes]="store.votantes().length"
-                    (selecionarCarta)="store.votar($event)">
-                  </app-baralho>
-                } @else {
-                  <app-resultado-votacao
-                    [participantes]="store.participantes()"
-                    [ehModerador]="store.souDono()"
-                    [pontuacaoFinal]="store.pontuacao()"
-                    [apuracao]="store.apuracao()"
-                    (pontuacaoFinalMudou)="definirPontuacao($event)">
-                  </app-resultado-votacao>
-                }
-                @if (store.souDono()) {
-                  <app-painel-moderacao
-                    [ehModerador]="true"
-                    [votosRevelados]="sala.status === 'revelada'"
-                    [descricaoNovaRodada]="descricaoNovaRodada()"
-                    [processando]="store.ocupado()"
-                    [temEmpate]="store.apuracao().maisVotadas.length > 1"
-                    [participantesQueVotaram]="store.votantes().length - store.faltamVotar().length"
-                    [totalParticipantes]="store.votantes().length"
-                    (revelarVotos)="store.revelar()"
-                    (reiniciarVotacao)="store.votarDeNovo()"
-                    (descricaoMudou)="descricaoNovaRodada.set($event)"
-                    (criarNovaRodada)="iniciarRodada()"
-                    (encerrarSala)="store.encerrar()">
-                  </app-painel-moderacao>
-                }
-              } @else {
-                <app-sala-encerrada [mostrarBotaoVoltar]="true" (voltar)="router.navigate(['/'])"> </app-sala-encerrada>
+    <main>
+      @switch (store.situacao()) {
+        @case ('dentro') {
+          <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 px-4 pt-6 sm:px-6">
+            <h1 class="min-w-0 text-xl font-medium wrap-anywhere">{{ store.sala()?.descricao }}</h1>
+            <nav class="flex w-full rounded-lg bg-nevoa p-1 sm:w-auto" aria-label="Páginas da sala">
+              <a
+                class="flex-1 rounded-md px-4 py-2 text-center text-sm font-medium whitespace-nowrap text-texto-suave aria-[current]:bg-superficie aria-[current]:text-marca-texto"
+                routerLink="./"
+                routerLinkActive
+                ariaCurrentWhenActive="page"
+                [routerLinkActiveOptions]="{ exact: true }">
+                Votação atual
+              </a>
+              <a
+                class="flex-1 rounded-md px-4 py-2 text-center text-sm font-medium whitespace-nowrap text-texto-suave aria-[current]:bg-superficie aria-[current]:text-marca-texto"
+                routerLink="historico"
+                routerLinkActive
+                ariaCurrentWhenActive="page">
+                Histórico
+              </a>
+            </nav>
+          </div>
+          <router-outlet />
+        }
+        @case ('erro') {
+          <div class="px-6 py-16 text-center" role="alert">
+            <p class="mx-auto max-w-sm">{{ store.erro()?.mensagem }}</p>
+            <div class="mt-6 flex flex-wrap justify-center gap-3">
+              @if (!store.erro()?.definitivo) {
+                <button appBotao type="button" (click)="store.tentarDeNovo()">Tentar de novo</button>
               }
+              <a appBotao="secundario" routerLink="/">Voltar ao início</a>
             </div>
           </div>
-        } @else {
-          <app-historico
-            [rodadas]="store.rodadas()"
-            [donoId]="sala.donoId"
-            [rodadaSelecionada]="rodadaAberta()"
-            [codigoSala]="codigo()"
-            (selecionarRodada)="numeroDaRodada.set($event.numero)"
-            (voltarParaLista)="numeroDaRodada.set(undefined)">
-          </app-historico>
         }
-      </div>
-    }
-
-    <!-- Rodapé -->
-    <div class="px-6 py-3 bg-gray-50 text-center text-xs text-gray-500 border-t">Desenvolvido por Danilo Silva</div>
+        @default {
+          <p class="px-6 py-16 text-center text-texto-suave" role="status">
+            <app-icone nome="carregando" class="animate-spin text-marca-texto" />
+            Abrindo a sala…
+          </p>
+        }
+      }
+    </main>
   </div>
-</div>
 
-<app-remover-participante
-  [visivel]="!!participanteParaRemover()"
-  (confirmar)="removerParticipante()"
-  (cancelar)="participanteParaRemover.set(undefined)"
-  (fechar)="participanteParaRemover.set(undefined)">
-</app-remover-participante>
+  <footer class="py-4 text-center text-sm text-texto-suave">Desenvolvido por Danilo Silva</footer>
+</div>

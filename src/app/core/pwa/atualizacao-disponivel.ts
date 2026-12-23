@@ -1,12 +1,10 @@
-import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject } from '@angular/core';
 
 import { Atualizacao } from './atualizacao';
 
 @Component({
-    selector: 'app-atualizacao-disponivel',
-    imports: [],
-    changeDetection: ChangeDetectionStrategy.Eager,
-    templateUrl: './atualizacao-disponivel.html'
+  selector: 'app-atualizacao-disponivel',
+  templateUrl: './atualizacao-disponivel.html',
 })
 export class AtualizacaoDisponivel {
   atualizacaoService = inject(Atualizacao);

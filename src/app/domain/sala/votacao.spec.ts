@@ -1,4 +1,4 @@
-import { apurar } from './votacao';
+import { apurar, descreverApuracao } from './votacao';
 
 describe('apurar', () => {
   it('sugere a carta mais votada', () => {
@@ -33,5 +33,17 @@ describe('apurar', () => {
 
   it('aceita uma votação sem votos', () => {
     expect(apurar([])).toEqual({ total: 0, distribuicao: [], maisVotadas: [], sugestao: '' });
+  });
+});
+
+describe('descreverApuracao', () => {
+  it.each([
+    [[], 'Ninguém votou nesta rodada.'],
+    [['5'], 'Só uma pessoa votou, e escolheu 5.'],
+    [['5', '5', '5'], 'Consenso: as 3 pessoas escolheram 5.'],
+    [['5', '5', '8'], 'A carta mais votada foi 5, com 2 de 3 votos.'],
+    [['3', '8', '☕'], 'Empate entre 3, 8 e café. Vale conversar e votar de novo.'],
+  ])('resume %j', (votos, frase) => {
+    expect(descreverApuracao(apurar(votos))).toBe(frase);
   });
 });

@@ -22,14 +22,8 @@
                 "input": "public"
               }
             ],
-            "styles": [
-              "src/styles.css"
-            ],
-            "externalDependencies": [
-              "canvg",
-              "dompurify",
-              "html2canvas"
-            ]
+            "styles": ["src/styles.css"],
+            "externalDependencies": ["canvg", "dompurify", "html2canvas"]
           },
           "configurations": {
             "production": {
@@ -78,7 +72,8 @@
           "builder": "@angular/build:extract-i18n"
         },
         "test": {
-          "builder": "@angular/build:unit-test"
+          "builder": "@angular/build:unit-test",
+          "options": { "setupFiles": ["src/testes/preparo.ts"] }
         }
       }
     }

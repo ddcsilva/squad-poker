@@ -1,57 +1,15 @@
-<div class="mb-6">
-  <!-- Área de votação para participantes -->
-  @if (ehParticipante()) {
-    <div class="animate-fade-in">
-      <h3 class="text-base font-medium text-gray-700 mb-3">Escolha seu voto:</h3>
-      <div
-        class="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-9 gap-3 justify-items-center"
-        role="group"
-        aria-label="Opções de votação">
-        @for (carta of cartasDisponiveis(); track trackByCarta($index, carta)) {
-          <app-carta-poker
-            [valor]="carta"
-            [selecionado]="carta === valorSelecionado()"
-            (selecionar)="aoSelecionarCarta($event)"
-            class="animate-fade-in">
-          </app-carta-poker>
-        }
-      </div>
-    </div>
+<div class="grid grid-cols-5 gap-2 sm:grid-cols-9" role="group" aria-label="Escolha seu voto">
+  @for (carta of cartas; track carta.valor) {
+    <button
+      type="button"
+      class="group rounded-lg transition-transform hover:-translate-y-1 aria-pressed:-translate-y-2"
+      [title]="carta.significado"
+      [attr.aria-label]="carta.significado"
+      [attr.aria-pressed]="carta.valor === escolhida()"
+      (click)="escolher.emit(carta.valor)">
+      <app-carta-poker
+        class="text-2xl group-hover:border-marca-texto group-aria-pressed:border-marca group-aria-pressed:bg-marca group-aria-pressed:text-white sm:text-3xl"
+        [valor]="carta.valor" />
+    </button>
   }
-
-  <!-- Mensagem para espectadores -->
-  @if (!ehParticipante()) {
-    <div
-      class="bg-blue-50 border border-blue-100 p-4 rounded-lg text-center animate-fade-in"
-      role="status">
-      <p class="text-blue-800">👁️ Você está no modo espectador</p>
-      <p class="text-sm text-blue-600 mt-2">Acompanhe enquanto os participantes votam</p>
-    </div>
-  }
-
-  <!-- Barra de progresso da votação (visível para todos) -->
-  <div class="mt-6">
-    <div class="flex justify-between text-sm text-gray-600 mb-1">
-      <span>Progresso da votação</span>
-      <span>{{ participantesQueVotaram() }} de {{ totalParticipantes() }}</span>
-    </div>
-
-    <div
-      class="w-full bg-gray-200 rounded-full h-2.5 mb-4"
-      role="progressbar"
-      [attr.aria-valuenow]="calcularPorcentagemVotacao()"
-      aria-valuemin="0"
-      aria-valuemax="100">
-      <div
-        class="h-2.5 rounded-full transition-all duration-300"
-        [ngClass]="obterClasseBarraProgresso()"
-      [style.width.%]="calcularPorcentagemVotacao()"></div>
-    </div>
-
-    @if (totalParticipantes() > 0) {
-      <p class="text-sm text-center text-gray-600">
-        {{ obterStatusTextoVotacao() }}
-      </p>
-    }
-  </div>
 </div>

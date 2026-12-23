@@ -1,4 +1,6 @@
-import { Rodada } from '@domain/sala/sala.model';
+import { formatarCodigoSala } from '@domain/sala/codigo-sala';
+import { Rodada, Sala } from '@domain/sala/sala.model';
+import { baixarArquivo, dataParaArquivo, formatarDataHora } from './baixar-arquivo';
 
 const LARGURA = 640;
 const MARGEM = 32;
@@ -15,8 +17,15 @@ const COR = {
   fundo: '#ffffff',
 };
 
+export async function baixarImagem(rodada: Rodada, sala: Sala): Promise<void> {
+  const canvas = desenharRodada(rodada, sala.codigo);
+  const imagem = await new Promise<Blob | null>(resolver => canvas.toBlob(resolver, 'image/png'));
+  if (!imagem) throw new Error('O navegador não conseguiu gerar a imagem.');
+  baixarArquivo(imagem, `squad-poker-rodada-${rodada.numero}-${dataParaArquivo(rodada.encerradaEm)}.png`);
+}
+
 /** Desenha o resultado de uma rodada em um canvas pronto para virar PNG. */
-export function desenharRodada(rodada: Rodada, codigoSala: string): HTMLCanvasElement {
+function desenharRodada(rodada: Rodada, codigoSala: string): HTMLCanvasElement {
   const { votos } = rodada;
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d')!;
@@ -43,7 +52,10 @@ export function desenharRodada(rodada: Rodada, codigoSala: string): HTMLCanvasEl
   ctx.fillStyle = COR.nevoa;
   ctx.fillRect(0, 0, LARGURA, 80);
   escrever(ctx, '♠ Squad Poker', MARGEM, 34, { cor: COR.marca, fonte: `700 24px ${FONTE}` });
-  escrever(ctx, `Sala ${codigoSala}`, MARGEM, 60, { cor: COR.textoSuave, fonte: `400 13px ${FONTE}` });
+  escrever(ctx, `Sala ${formatarCodigoSala(codigoSala)}`, MARGEM, 60, {
+    cor: COR.textoSuave,
+    fonte: `400 13px ${FONTE}`,
+  });
   escrever(ctx, formatarDataHora(rodada.encerradaEm), LARGURA - MARGEM, 60, {
     cor: COR.textoSuave,
     fonte: `400 13px ${FONTE}`,
@@ -80,8 +92,12 @@ export function desenharRodada(rodada: Rodada, codigoSala: string): HTMLCanvasEl
 
   const larguraCartao = (LARGURA - MARGEM * 2 - espaco * (COLUNAS - 1)) / COLUNAS;
   votos.forEach((voto, i) => {
-    const x = MARGEM + (i % COLUNAS) * (larguraCartao + espaco);
-    const y = topoVotos + Math.floor(i / COLUNAS) * (alturaCartao + espaco);
+    const linha = Math.floor(i / COLUNAS);
+    // A última linha, quando incompleta, fica centralizada.
+    const naLinha = Math.min(COLUNAS, votos.length - linha * COLUNAS);
+    const recuo = ((COLUNAS - naLinha) * (larguraCartao + espaco)) / 2;
+    const x = MARGEM + recuo + (i % COLUNAS) * (larguraCartao + espaco);
+    const y = topoVotos + linha * (alturaCartao + espaco);
 
     ctx.strokeStyle = COR.borda;
     ctx.lineWidth = 1;
@@ -144,8 +160,4 @@ function encurtar(ctx: CanvasRenderingContext2D, texto: string, larguraMaxima: n
   let corte = texto;
   while (corte && ctx.measureText(`${corte}…`).width > larguraMaxima) corte = corte.slice(0, -1);
   return `${corte}…`;
-}
-
-function formatarDataHora(data: Date): string {
-  return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(data);
 }

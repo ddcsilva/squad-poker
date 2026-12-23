@@ -1,69 +1,41 @@
 @import 'tailwindcss';
 
-@source './**/*.{html,ts}';
-
+/* A paleta padrão do Tailwind fica de fora: o app usa só estas cores. */
 @theme {
-  --color-poker-blue: #3f51b5;
-  --color-poker-light: #e8eaf6;
+  --color-*: initial;
+  --color-black: #000;
+  --color-white: #fff;
 
-  --animate-fade-in: fade-in 0.3s ease-in;
-  --animate-ping: ping 1.2s cubic-bezier(0, 0, 0.2, 1) infinite;
-  --animate-pulse: pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  --color-fundo: #f5f6fb;
+  --color-superficie: #fff;
+  --color-nevoa: #e8eaf6;
+  --color-borda: #dfe2f0;
+  --color-contorno: #8388ab;
+  --color-texto: #1d2142;
+  --color-texto-suave: #5a6085;
 
-  @keyframes fade-in {
-    0% {
-      opacity: 0;
-    }
-    100% {
-      opacity: 1;
-    }
-  }
-  @keyframes ping {
-    0% {
-      transform: scale(1);
-      opacity: 1;
-    }
-    75%,
-    100% {
-      transform: scale(2.5);
-      opacity: 0;
-    }
-  }
-  @keyframes pulse {
-    0%,
-    100% {
-      opacity: 1;
-    }
-    50% {
-      opacity: 0.3;
-    }
-  }
+  --color-marca: #3f51b5;
+  --color-marca-forte: #32429b;
+  --color-marca-texto: #3f51b5;
+  --color-sucesso: #2e7d32;
+  --color-perigo: #b3261e;
+  --color-perigo-forte: #93201a;
+  --color-perigo-texto: #b3261e;
+  --color-coroa: #b7791f;
 }
 
-/*
-  The default border color has changed to `currentcolor` in Tailwind CSS v4,
-  so we've added these compatibility styles to make sure everything still
-  looks the same as it did with Tailwind CSS v3.
-
-  If we ever want to remove these styles, we need to add an explicit border
-  color utility to any element that depends on these defaults.
-*/
 @layer base {
-  *,
-  ::after,
-  ::before,
-  ::backdrop,
-  ::file-selector-button {
-    border-color: var(--color-gray-200, currentcolor);
+  body {
+    background-color: var(--color-fundo);
+    color: var(--color-texto);
   }
-}
 
-html,
-body {
-  height: 100%;
-}
+  :focus-visible {
+    outline: 2px solid var(--color-marca-texto);
+    outline-offset: 2px;
+  }
 
-body {
-  margin: 0;
-  font-family: 'Roboto', sans-serif;
+  button:not(:disabled) {
+    cursor: pointer;
+  }
 }
