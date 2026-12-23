@@ -1,84 +1,108 @@
-# ♠️ SquadPoker
+# ♠️ Squad Poker
 
-[![License](https://img.shields.io/badge/license-MIT%20%2B%20Commons%20Clause-blue)](LICENSE.md)
-[![Angular](https://img.shields.io/badge/Angular-18-red)](https://angular.dev)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind-3.4-38B2AC)](https://tailwindcss.com)
-[![Firebase](https://img.shields.io/badge/Firebase-Realtime-FFA611)](https://firebase.google.com)
+[![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT%20%2B%20Commons%20Clause-blue)](LICENSE.md)
+[![Angular](https://img.shields.io/badge/Angular-22-red)](https://angular.dev)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind-4-38B2AC)](https://tailwindcss.com)
+[![Firebase](https://img.shields.io/badge/Firebase-Firestore-FFA611)](https://firebase.google.com)
 
-**Planning Poker simplificado e elegante para times ágeis**
+**Planning Poker para times ágeis: crie uma sala, envie o convite e vote. Sem cadastro.**
 
-## 🚀 Demonstração
+Use em <https://squad-poker.web.app>.
 
-Clique [aqui](https://squad-poker.web.app/) para testar
+![Resultado de uma rodada, com a pontuação final, a distribuição dos votos e a carta de cada pessoa](public/capturas/sala-computador.webp)
 
-## ✨ Sobre o Projeto
+## ✨ O que dá para fazer
 
-**SquadPoker** é uma aplicação web colaborativa para _Planning Poker_, criada para facilitar a estimativa de tarefas em times ágeis. Com uma interface moderna, responsiva e intuitiva, permite criar salas, votar em rodadas, acompanhar resultados em tempo real e manter o histórico das votações.
+- Criar uma sala e convidar o time por link ou por um código de 8 caracteres.
+- Votar em tempo real ou acompanhar como espectador.
+- Revelar os votos quando o moderador decidir. Até lá, ninguém vê a carta dos outros.
+- Definir a pontuação final a partir da sugestão calculada com os votos.
+- Consultar as rodadas concluídas e exportá-las em PDF ou imagem.
+- Instalar o app no celular ou no computador e escolher entre tema claro e escuro.
 
-### Principais funcionalidades
+## 🚀 Como rodar
 
-- **Criação e entrada em salas**: Participe como _moderador_, _participante_ ou _espectador_.
-- **Votação em tempo real**: Cada participante escolhe sua carta de poker para estimar tarefas.
-- **Revelação e ocultação de votos**: O moderador controla quando os votos são revelados.
-- **Histórico de rodadas**: Consulte rodadas anteriores e exporte resultados.
-- **Gestão de participantes**: Remova usuários, encerre a sala ou inicie novas rodadas.
-- **Interface responsiva**: Experiência fluida em desktop e mobile.
-- **Persistência em nuvem**: Dados das salas e votações salvos no Firebase Firestore.
+Você precisa do Node.js 24 (a partir da 24.15) ou 26 em diante, e do Java 25 ou mais novo, que executa os emuladores do Firebase.
 
-## 🔧 Tecnologias
+```bash
+git clone https://github.com/ddcsilva/squad-poker.git
+cd squad-poker
+npm ci
+npm start
+```
 
-| ![Angular](https://skillicons.dev/icons?i=angular) | ![Tailwind](https://skillicons.dev/icons?i=tailwind) | ![Firebase](https://skillicons.dev/icons?i=firebase) | ![TypeScript](https://skillicons.dev/icons?i=typescript) |
-|:--:|:--:|:--:|:--:|
-| Angular 18 | Tailwind CSS | Firebase | TypeScript |
+O app abre em <http://localhost:4200>. Ele usa emuladores locais do Firebase, então não é preciso ter conta nem chaves. Os dados se perdem quando você encerra o comando.
 
-## 🚀 Como Começar
+Cada navegador é uma pessoa, mesmo com várias abas abertas. Para votar com mais gente sem outro computador, abra a sala também em uma janela anônima.
 
-### Pré-requisitos
+## 🧰 Comandos
 
-- Node.js (v18 ou superior)
-- npm (v8 ou superior)
-- Git
+| Comando                 | O que faz                                                                  |
+| ----------------------- | -------------------------------------------------------------------------- |
+| `npm start`             | Sobe os emuladores e o app, que recarrega a cada alteração                 |
+| `npm test`              | Roda os testes unitários com Vitest                                        |
+| `npm run test:regras`   | Testa as regras de acesso no emulador do Firestore                         |
+| `npm run e2e`           | Compila como em produção e testa em navegadores com Playwright             |
+| `npm run lint`          | Roda o ESLint e confere os tipos dos testes                                |
+| `npm run format`        | Formata os arquivos com Prettier                                           |
+| `npm run build`         | Gera o build de produção em `dist/` (exige a [configuração](#-publicação)) |
+| `npm run deploy:regras` | Publica `firestore.rules` no projeto `squad-poker` do Firebase             |
 
-### Instalação
+Antes do primeiro `npm run e2e`, instale o navegador com `npx playwright install chromium`. Os comandos `start`, `test:regras` e `e2e` usam as mesmas portas, então rode um por vez.
 
-1. **Clone o repositório:**
+## 🗂️ Organização
 
-   ```bash
-   git clone https://github.com/seu-usuario/squad-poker.git
-   cd squad-poker
-   ```
+```
+src/app/
+├── core/            Firebase, sessão anônima, tema, PWA e foco
+├── domain/sala/     regras do Planning Poker e acesso aos dados da sala
+├── features/
+│   ├── entrada/     criar sala e entrar em sala
+│   └── sala/        votação, participantes, resultado, moderação e histórico
+└── shared/          componentes visuais e utilitários sem regra de negócio
+testes/
+├── e2e/             fluxos completos em navegadores
+└── regras/          regras de acesso do Firestore
+```
 
-2. **Instale as dependências:**
+As importações têm direção: `features` pode usar todas as outras pastas, `domain` usa só `core`, `core` usa só `shared`, e `shared` não usa nenhuma. Uma feature também não importa outra. O ESLint recusa o que fugir disso.
 
-   ```bash
-   npm install
-   ```
+Dois arquivos ajudam a se localizar:
 
-3. Configure o Firebase:
-Renomeie `src/environments/environment.template.ts` para `environment.ts` e preencha com suas credenciais do Firebase
+- `features/sala/sala-store.ts` reúne o estado e as ações de uma sala aberta.
+- `domain/sala/sala-repository.ts` define como a sala é lida e gravada. Há uma versão com Firestore, usada pelo app, e uma em memória, usada pelos testes unitários.
 
-4. Inicie o servidor de desenvolvimento:
+## 🔐 Dados e acesso
 
-   ```bash
-   npm start
-   ```
+Cada navegador recebe um login anônimo do Firebase. O `uid` desse login identifica a pessoa, inclusive o moderador, que é quem criou a sala.
 
-Acesse <http://localhost:4200>
+```
+salas/{codigo}
+├── participantes/{uid}
+├── votacoes/{ciclo}/votos/{uid}
+└── rodadas/{numero}
+```
 
-## 📚 Uso
+`ciclo` aumenta a cada nova votação, então um voto atrasado não conta na seguinte.
 
-1. **Na tela inicial**:
-   - Crie uma nova sala como moderador ou participante
-   - Ou entre em uma sala existente usando o código de convite
+O arquivo `firestore.rules` garante que:
 
-2. **Na sala de votação**:
-   - Os participantes selecionam cartas para votar
-   - O moderador revela votos quando todos estiverem prontos
-   - Resultados são analisados automaticamente
+- só quem tem o código lê a sala, e ninguém consegue listar as salas existentes;
+- cada pessoa grava apenas o próprio voto, enquanto a votação está aberta;
+- o voto dos outros só pode ser lido depois da revelação;
+- só o moderador revela, muda de rodada, remove outras pessoas e encerra a sala.
 
-3. **Exportação e histórico**:
-   - Exporte resultados em PNG ou PDF
-   - Consulte o histórico de rodadas anteriores
+## 🚢 Publicação
+
+Cada push na `main` vai para o site no ar, depois de passar pelo lint e por todos os testes. Um pull request aberto a partir deste repositório ganha um endereço temporário, que usa o mesmo banco de dados do site. Os de forks passam só pelos testes.
+
+O projeto do Firebase precisa de uma preparação, feita uma vez:
+
+1. No console do Firebase, ative **Authentication > Sign-in method > Anônimo**.
+2. Entre na sua conta com `npx firebase login` e publique as regras com `npm run deploy:regras`. Repita este passo sempre que alterar `firestore.rules`, porque o GitHub Actions não as publica.
+3. No GitHub, cadastre os secrets `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_STORAGE_BUCKET`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_APP_ID` e `FIREBASE_SERVICE_ACCOUNT_SQUAD_POKER`.
+
+Para gerar o build de produção na sua máquina, copie `src/environments/environment.template.ts` para `environment.production.ts`, na mesma pasta, e preencha com os dados do seu projeto. Esse arquivo não vai para o git.
 
 ## 📄 Licença
 
@@ -111,7 +135,7 @@ Note que a licença Commons Clause impede o uso comercial sem autorização.
 
 Danilo Silva
 
-- 📧 Email: [danilo.silva@msn.com](mailto://danilo.silva@msn.com)
+- 📧 Email: [danilo.silva@msn.com](mailto:danilo.silva@msn.com)
 - 💼 [LinkedIn](https://www.linkedin.com/in/ddcsilva/)
 - 🌐 [GitHub](https://github.com/ddcsilva)
 
