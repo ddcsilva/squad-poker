@@ -1,0 +1,48 @@
+import { computed, DOCUMENT, effect, inject, Service, signal } from '@angular/core';
+import { Armazenamento } from '@core/armazenamento/armazenamento';
+
+type NomeTema = 'claro' | 'escuro';
+
+/** Cor da barra do navegador e do app instalado: a mesma do cabeçalho (--color-nevoa). */
+const COR_DA_BARRA = { claro: '#e8eaf6', escuro: '#282e55' };
+
+/** Acompanha o tema do sistema até a pessoa escolher outro. */
+@Service()
+export class Tema {
+  private readonly armazenamento = inject(Armazenamento);
+  private readonly document = inject(DOCUMENT);
+
+  private readonly doSistema = signal<NomeTema>('claro');
+  private readonly escolhido = signal(this.lerEscolha());
+
+  readonly atual = computed(() => this.escolhido() ?? this.doSistema());
+
+  constructor() {
+    const sistemaEscuro = this.document.defaultView!.matchMedia('(prefers-color-scheme: dark)');
+    const acompanhar = () => this.doSistema.set(sistemaEscuro.matches ? 'escuro' : 'claro');
+    acompanhar();
+    sistemaEscuro.addEventListener('change', acompanhar);
+
+    effect(() => {
+      // index.html aplica o mesmo atributo antes da primeira pintura.
+      const escolhido = this.escolhido();
+      if (escolhido) this.document.documentElement.dataset['tema'] = escolhido;
+      else delete this.document.documentElement.dataset['tema'];
+
+      const cor = COR_DA_BARRA[this.atual()];
+      this.document.querySelectorAll('meta[name="theme-color"]').forEach(meta => meta.setAttribute('content', cor));
+    });
+  }
+
+  /** Escolher o mesmo tema do sistema volta a acompanhá-lo. */
+  alternar(): void {
+    const novo = this.atual() === 'claro' ? 'escuro' : 'claro';
+    this.escolhido.set(novo === this.doSistema() ? undefined : novo);
+    this.armazenamento.gravar('tema', this.escolhido() ?? '');
+  }
+
+  private lerEscolha(): NomeTema | undefined {
+    const gravado = this.armazenamento.ler('tema');
+    return gravado === 'claro' || gravado === 'escuro' ? gravado : undefined;
+  }
+}

@@ -1,10 +1,14 @@
 import { inject, Service } from '@angular/core';
 import { Observable } from 'rxjs';
 import { FirestoreSalaRepository } from './firestore-sala-repository';
-import { Identificacao, Participante, Rodada, Sala } from './sala.model';
+import { Identificacao, Participante, Rodada, Sala, VotoDaRodada } from './sala.model';
 
-/** Rodada pronta para ir ao histórico. O servidor registra a hora. */
-export type RodadaConcluida = Omit<Rodada, 'encerradaEm'>;
+/** O que vai para o histórico junto com o que a sala já guarda. */
+export interface ResultadoDaRodada {
+  votos: VotoDaRodada[];
+  /** Vale como pontuação final se o moderador não escolheu outra. */
+  sugestao: string;
+}
 
 /**
  * Leitura e escrita de salas. Quem injeta recebe a versão do Firestore;
@@ -31,7 +35,7 @@ export abstract class SalaRepository {
   abstract revelar(codigo: string): Promise<void>;
   abstract votarDeNovo(codigo: string): Promise<void>;
   abstract definirPontuacao(codigo: string, pontuacao: string): Promise<void>;
-  abstract iniciarRodada(codigo: string, descricao: string, concluida: RodadaConcluida): Promise<void>;
+  abstract iniciarRodada(codigo: string, descricao: string, resultado: ResultadoDaRodada): Promise<void>;
   /** Guarda a rodada em andamento no histórico quando os votos já foram revelados. */
-  abstract encerrar(codigo: string, concluida: RodadaConcluida | undefined): Promise<void>;
+  abstract encerrar(codigo: string, resultado: ResultadoDaRodada | undefined): Promise<void>;
 }

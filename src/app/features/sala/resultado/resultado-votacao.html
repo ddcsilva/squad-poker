@@ -1,8 +1,9 @@
-<div class="flex flex-wrap gap-x-8 gap-y-6">
+<!-- As cartas de cada pessoa viram primeiro; a pontuação e o resumo aparecem depois delas. -->
+<div class="flex flex-wrap gap-x-6 gap-y-6 sm:gap-x-8" [style.--atraso]="atrasoDoResumo()">
   <ng-content />
 
-  <div class="min-w-52 flex-1">
-    <p class="font-medium" role="status">{{ resumo() }}</p>
+  <div class="min-w-44 flex-1 surge-depois">
+    <p class="font-medium">{{ resumo() }}</p>
     <ul class="mt-4 space-y-2.5">
       @for (barra of barras(); track barra.carta) {
         <li class="grid grid-cols-[1.5rem_1fr_4rem] items-center gap-3">
@@ -23,7 +24,11 @@
   <ul class="mt-8 grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-x-3 gap-y-6">
     @for (voto of votos(); track voto.participanteId) {
       <li>
-        <app-carta-poker class="w-16 text-3xl" [valor]="voto.valor" [destaque]="maisVotadas().includes(voto.valor)" />
+        <app-carta-poker
+          class="carta-vira w-16 text-3xl"
+          [style.--atraso]="atrasoDaCarta($index)"
+          [valor]="voto.valor"
+          [destaque]="maisVotadas().includes(voto.valor)" />
         <p class="mt-2 flex items-center gap-1.5">
           <span class="size-2.5 shrink-0 rounded-full" [style.background-color]="voto.cor"></span>
           <span class="truncate text-sm" [title]="voto.nome">{{ voto.nome }}</span>

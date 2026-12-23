@@ -15,16 +15,19 @@
         Copiar convite
       </button>
     </div>
+  }
 
-    <div class="ms-auto flex items-center gap-1">
-      @if (store.eu(); as eu) {
-        <app-avatar [nome]="eu.nome" [cor]="eu.cor" />
-        <span class="max-w-40 truncate max-sm:sr-only">{{ eu.nome }}</span>
-      }
+  <div class="ms-auto flex items-center gap-1">
+    @if (store.eu(); as eu) {
+      <app-avatar class="max-sm:hidden" [nome]="eu.nome" [cor]="eu.cor" />
+      <span class="max-w-40 truncate max-sm:hidden">{{ eu.nome }}</span>
+    }
+    <app-botao-tema />
+    @if (store.situacao() === 'dentro') {
       <button appBotao="discreto" type="button" [disabled]="store.ocupado()" (click)="sair()">
-        <app-icone nome="sair" />
+        <app-icone nome="sair" class="max-sm:hidden" />
         Sair
       </button>
-    </div>
-  }
+    }
+  </div>
 </header>

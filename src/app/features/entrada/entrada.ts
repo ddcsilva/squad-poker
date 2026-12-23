@@ -3,6 +3,7 @@ import { form, FormField, FormRoot, hidden, TreeValidationResult } from '@angula
 import { Router, RouterLink } from '@angular/router';
 import { Armazenamento } from '@core/armazenamento/armazenamento';
 import { mensagemDoErro } from '@core/erros/erro-amigavel';
+import { BotaoTema } from '@core/tema/botao-tema';
 import { formatarCodigoSala, normalizarCodigoSala } from '@domain/sala/codigo-sala';
 import { SalaEncerradaError, SalaNaoEncontradaError } from '@domain/sala/sala-errors';
 import { TipoParticipacao } from '@domain/sala/sala.model';
@@ -23,7 +24,7 @@ interface DadosEntrada {
 /** Tela inicial: cria uma sala ou entra em uma existente. */
 @Component({
   selector: 'app-entrada',
-  imports: [Botao, CampoTexto, FormField, FormRoot, Icone, RouterLink],
+  imports: [Botao, BotaoTema, CampoTexto, FormField, FormRoot, Icone, RouterLink],
   templateUrl: './entrada.html',
 })
 export class Entrada {

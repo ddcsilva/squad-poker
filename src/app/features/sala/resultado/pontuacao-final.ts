@@ -5,7 +5,8 @@ import { ValorCarta } from '@shared/ui/carta-poker/valor-carta';
   selector: 'app-pontuacao-final',
   imports: [ValorCarta],
   template: `
-    <p class="grid aspect-5/7 place-items-center rounded-xl bg-marca text-5xl font-medium text-white tabular-nums">
+    <p
+      class="carta-vira grid aspect-5/7 place-items-center rounded-xl bg-marca text-5xl font-medium text-white tabular-nums">
       <app-valor-carta [valor]="pontuacao() || '–'" />
     </p>
     <p class="mt-2 text-center text-sm font-medium">Pontuação final</p>

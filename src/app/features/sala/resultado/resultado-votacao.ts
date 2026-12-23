@@ -17,9 +17,16 @@ export class ResultadoVotacao {
   protected readonly maisVotadas = computed(() => this.apuracao().maisVotadas);
   protected readonly resumo = computed(() => descreverApuracao(this.apuracao()));
 
+  protected readonly atrasoDoResumo = computed(() => this.atrasoDaCarta(this.votos().length + 4));
+
   protected readonly barras = computed(() => {
     const { distribuicao } = this.apuracao();
     const maior = Math.max(...distribuicao.map(({ votos }) => votos));
     return distribuicao.map(({ carta, votos }) => ({ carta, votos, largura: (votos / maior) * 100 }));
   });
+
+  /** As cartas viram em sequência; em times grandes, as últimas viram juntas para ninguém esperar. */
+  protected atrasoDaCarta(posicao: number): string {
+    return `${Math.min(posicao, 14) * 70}ms`;
+  }
 }

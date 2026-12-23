@@ -20,7 +20,7 @@ import {
 import { map, Observable } from 'rxjs';
 import { escolherCor } from './cores';
 import { OperacaoInvalidaError, SalaEncerradaError, SalaNaoEncontradaError } from './sala-errors';
-import type { RodadaConcluida, SalaRepository } from './sala-repository';
+import type { ResultadoDaRodada, SalaRepository } from './sala-repository';
 import { Identificacao, Participante, Rodada, Sala, VotoDaRodada } from './sala.model';
 
 /**
@@ -136,9 +136,9 @@ export class FirestoreSalaRepository implements SalaRepository {
     });
   }
 
-  iniciarRodada(codigo: string, descricao: string, concluida: RodadaConcluida): Promise<void> {
+  iniciarRodada(codigo: string, descricao: string, resultado: ResultadoDaRodada): Promise<void> {
     return this.moderar(codigo, 'revelada', (transacao, ref, sala) => {
-      this.arquivar(transacao, ref, concluida);
+      this.arquivar(transacao, ref, sala, resultado);
       transacao.update(ref, {
         descricao,
         status: 'votando',
@@ -149,10 +149,10 @@ export class FirestoreSalaRepository implements SalaRepository {
     });
   }
 
-  encerrar(codigo: string, concluida: RodadaConcluida | undefined): Promise<void> {
+  encerrar(codigo: string, resultado: ResultadoDaRodada | undefined): Promise<void> {
     return traduzirErros(() =>
       this.alterar(codigo, async (transacao, ref, sala) => {
-        if (concluida && sala.status === 'revelada') this.arquivar(transacao, ref, concluida);
+        if (resultado && sala.status === 'revelada') this.arquivar(transacao, ref, sala, resultado);
         transacao.update(ref, { status: 'encerrada' });
       })
     );
@@ -183,8 +183,19 @@ export class FirestoreSalaRepository implements SalaRepository {
     });
   }
 
-  private arquivar(transacao: Transaction, sala: DocumentReference, { numero, ...dados }: RodadaConcluida): void {
-    transacao.set(doc(sala, 'rodadas', `${numero}`), { ...dados, encerradaEm: serverTimestamp() });
+  /** Parte da sala lida na transação: a da tela pode não ter ainda a última pontuação escolhida. */
+  private arquivar(
+    transacao: Transaction,
+    ref: DocumentReference,
+    { rodada, descricao, pontuacaoFinal }: Sala,
+    { votos, sugestao }: ResultadoDaRodada
+  ): void {
+    transacao.set(doc(ref, 'rodadas', `${rodada}`), {
+      descricao,
+      pontuacaoFinal: pontuacaoFinal || sugestao,
+      votos,
+      encerradaEm: serverTimestamp(),
+    });
   }
 
   private refSala(codigo: string): DocumentReference {

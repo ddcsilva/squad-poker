@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="pt-BR">
   <head>
     <meta charset="utf-8" />
     <title>SquadPoker</title>
@@ -8,8 +8,15 @@
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
     <link rel="manifest" href="manifest.webmanifest" />
 
-    <!-- STATUS BAR THEME -->
-    <meta name="theme-color" content="#3f51b5" />
+    <meta name="theme-color" content="#e8eaf6" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#282e55" media="(prefers-color-scheme: dark)" />
+    <script>
+      // Aplica o tema escolhido (core/tema) antes da primeira pintura.
+      try {
+        const tema = localStorage.getItem('squad-poker:tema');
+        if (tema) document.documentElement.dataset.tema = tema;
+      } catch {}
+    </script>
 
     <!-- iOS ESPECÍFICO -->
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -21,6 +28,6 @@
   </head>
   <body>
     <app-root></app-root>
-    <noscript>Please enable JavaScript to continue using this application.</noscript>
+    <noscript>Ative o JavaScript do navegador para usar o Squad Poker.</noscript>
   </body>
 </html>

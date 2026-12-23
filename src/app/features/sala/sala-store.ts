@@ -4,7 +4,7 @@ import { mensagemDoErro } from '@core/erros/erro-amigavel';
 import { Sessao } from '@core/sessao/sessao';
 import { codigoSalaValido } from '@domain/sala/codigo-sala';
 import { OperacaoInvalidaError, SalaNaoEncontradaError } from '@domain/sala/sala-errors';
-import { RodadaConcluida, SalaRepository } from '@domain/sala/sala-repository';
+import { ResultadoDaRodada, SalaRepository } from '@domain/sala/sala-repository';
 import { Participante, VotoDaRodada } from '@domain/sala/sala.model';
 import { apurar } from '@domain/sala/votacao';
 import { Avisos } from '@shared/ui/avisos/avisos';
@@ -21,6 +21,8 @@ export interface ParticipanteNaSala extends Participante {
 /** `fora`: abriu o link sem ter entrado. `removido`: estava na sala e o moderador tirou. */
 export type Situacao = 'carregando' | 'erro' | 'fora' | 'removido' | 'dentro';
 
+type Acao = (codigo: string) => Promise<void>;
+
 /** Estado de uma sala aberta. Cada página de sala tem o seu, que se desfaz ao sair dela. */
 @Service({ autoProvided: false })
 export class SalaStore {
@@ -30,7 +32,8 @@ export class SalaStore {
 
   private readonly origemDoCodigo = signal<Signal<string> | undefined>(undefined);
   private readonly saindo = signal(false);
-  private readonly _ocupado = signal(false);
+  private readonly pendentes = signal(0);
+  private ultimaAcao: Promise<void> = Promise.resolve();
 
   private readonly uid = resource({ loader: () => this.sessao.identificar() });
 
@@ -119,7 +122,7 @@ export class SalaStore {
   readonly rodadasCarregadas = computed(() => this.rodadasRemotas.hasValue());
 
   /** Verdadeiro enquanto uma ação do moderador ou a saída está sendo gravada. */
-  readonly ocupado = this._ocupado.asReadonly();
+  readonly ocupado = computed(() => this.pendentes() > 0);
 
   private readonly falha = computed(() => this.uid.error() ?? this.salaRemota.error() ?? this.presenca.error());
   readonly erro = computed(() => {
@@ -136,16 +139,9 @@ export class SalaStore {
     return presenca.jaEntrei ? 'removido' : 'fora';
   });
 
-  private readonly rodadaConcluida = computed<RodadaConcluida | undefined>(() => {
-    const sala = this.sala();
-    if (!sala || !this.votosCarregados()) return undefined;
-    return {
-      numero: sala.rodada,
-      descricao: sala.descricao,
-      pontuacaoFinal: this.pontuacao(),
-      votos: this.votosDaRodada(),
-    };
-  });
+  private readonly resultado = computed<ResultadoDaRodada | undefined>(() =>
+    this.votosCarregados() ? { votos: this.votosDaRodada(), sugestao: this.apuracao().sugestao } : undefined
+  );
 
   abrir(codigo: Signal<string>): void {
     this.origemDoCodigo.set(codigo);
@@ -180,21 +176,22 @@ export class SalaStore {
     return this.executar(codigo => this.repositorio.votarDeNovo(codigo));
   }
 
+  /** Não ocupa os botões: quem digita a pontuação costuma clicar em "Nova rodada" em seguida. */
   definirPontuacao(pontuacao: string): Promise<boolean> {
-    return this.executar(codigo => this.repositorio.definirPontuacao(codigo, pontuacao));
+    return this.avisarSeFalhar(this.enfileirar(codigo => this.repositorio.definirPontuacao(codigo, pontuacao)));
   }
 
   /** Guarda a rodada atual no histórico e começa outra. Falha com erro, para o formulário mostrar o motivo. */
   iniciarRodada(descricao: string): Promise<void> {
     return this.gravar(codigo => {
-      const concluida = this.rodadaConcluida();
-      if (!concluida) throw new OperacaoInvalidaError('Os votos ainda estão carregando. Tente de novo.');
-      return this.repositorio.iniciarRodada(codigo, descricao, concluida);
+      const resultado = this.resultado();
+      if (!resultado) throw new OperacaoInvalidaError('Os votos ainda estão carregando. Tente de novo.');
+      return this.repositorio.iniciarRodada(codigo, descricao, resultado);
     });
   }
 
   encerrar(): Promise<boolean> {
-    return this.executar(codigo => this.repositorio.encerrar(codigo, this.rodadaConcluida()));
+    return this.executar(codigo => this.repositorio.encerrar(codigo, this.resultado()));
   }
 
   removerParticipante(id: string): Promise<boolean> {
@@ -212,26 +209,37 @@ export class SalaStore {
     return saiu;
   }
 
-  /** Devolve false, e avisa o motivo, quando a ação falha. */
-  private async executar(acao: (codigo: string) => Promise<void>): Promise<boolean> {
+  private executar(acao: Acao): Promise<boolean> {
+    return this.avisarSeFalhar(this.gravar(acao));
+  }
+
+  private async gravar(acao: Acao): Promise<void> {
+    this.pendentes.update(total => total + 1);
     try {
-      await this.gravar(acao);
+      await this.enfileirar(acao);
+    } finally {
+      this.pendentes.update(total => total - 1);
+    }
+  }
+
+  /** Cada ação espera a anterior terminar, para nenhuma se perder nem valer fora de ordem. */
+  private enfileirar(acao: Acao): Promise<void> {
+    const vez = this.ultimaAcao.then(() => {
+      const codigo = this.codigoAberto();
+      if (!codigo) throw new SalaNaoEncontradaError();
+      return acao(codigo);
+    });
+    this.ultimaAcao = vez.catch(() => undefined);
+    return vez;
+  }
+
+  private async avisarSeFalhar(gravacao: Promise<void>): Promise<boolean> {
+    try {
+      await gravacao;
       return true;
     } catch (erro) {
       this.avisarErro(erro);
       return false;
-    }
-  }
-
-  private async gravar(acao: (codigo: string) => Promise<void>): Promise<void> {
-    const codigo = this.codigoAberto();
-    if (!codigo || this.ocupado()) throw new OperacaoInvalidaError('Espere a ação anterior terminar.');
-
-    this._ocupado.set(true);
-    try {
-      await acao(codigo);
-    } finally {
-      this._ocupado.set(false);
     }
   }
 

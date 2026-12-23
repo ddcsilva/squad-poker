@@ -1,5 +1,6 @@
 import { Component, computed, DOCUMENT, inject } from '@angular/core';
 import { Router } from '@angular/router';
+import { BotaoTema } from '@core/tema/botao-tema';
 import { formatarCodigoSala } from '@domain/sala/codigo-sala';
 import { Avatar } from '@shared/ui/avatar/avatar';
 import { Avisos } from '@shared/ui/avisos/avisos';
@@ -10,7 +11,7 @@ import { SalaStore } from '../sala-store';
 
 @Component({
   selector: 'app-cabecalho-sala',
-  imports: [Avatar, Botao, Icone],
+  imports: [Avatar, Botao, BotaoTema, Icone],
   templateUrl: './cabecalho-sala.html',
 })
 export class CabecalhoSala {

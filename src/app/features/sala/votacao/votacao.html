@@ -1,25 +1,21 @@
 @if (store.sala(); as sala) {
-  <div class="grid gap-x-10 gap-y-8 px-4 py-6 sm:px-6 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+  <div class="grid grid-cols-1 gap-x-10 gap-y-8 px-4 py-6 sm:px-6 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
     <!-- No celular a votação vem antes da lista; em telas largas, a lista fica à esquerda. -->
-    <section class="md:order-last" aria-labelledby="titulo-rodada">
+    <section class="md:order-last" aria-labelledby="titulo-rodada" [attr.data-revelando]="revelando() ? '' : null">
+      <p class="sr-only" role="status">{{ anuncio() }}</p>
+
       @switch (sala.status) {
         @case ('votando') {
           <div class="mb-5 flex flex-wrap items-baseline justify-between gap-x-4">
-            <h2 id="titulo-rodada" class="text-lg font-medium">Rodada {{ sala.rodada }}</h2>
-            <p class="text-texto-suave" role="status">{{ orientacao() }}</p>
+            <h2 #titulo id="titulo-rodada" tabindex="-1" class="text-lg font-medium">Rodada {{ sala.rodada }}</h2>
+            <p class="text-texto-suave">{{ orientacao() }}</p>
           </div>
 
           @if (store.eu()?.tipo === 'participante') {
             <app-baralho class="mb-6" [escolhida]="store.meuVoto()" (escolher)="store.votar($event)" />
           }
 
-          <p class="text-sm text-texto-suave" role="status">
-            @if (votaram() && votaram() === store.votantes().length) {
-              Todos votaram
-            } @else {
-              {{ votaram() }} de {{ store.votantes().length }} votaram
-            }
-          </p>
+          <p class="text-sm text-texto-suave">{{ progresso() }}</p>
           <div class="mt-1.5 h-2 overflow-hidden rounded-full bg-nevoa">
             <div
               class="h-full rounded-full bg-marca transition-[width]"
@@ -27,7 +23,9 @@
           </div>
         }
         @case ('revelada') {
-          <h2 id="titulo-rodada" class="mb-5 text-lg font-medium">Resultado da rodada {{ sala.rodada }}</h2>
+          <h2 #titulo id="titulo-rodada" tabindex="-1" class="mb-5 text-lg font-medium">
+            Resultado da rodada {{ sala.rodada }}
+          </h2>
           @if (store.votosCarregados()) {
             <app-resultado-votacao [votos]="store.votosDaRodada()">
               @if (store.souDono()) {
@@ -39,7 +37,7 @@
           }
         }
         @case ('encerrada') {
-          <h2 id="titulo-rodada" class="text-lg font-medium">Sala encerrada</h2>
+          <h2 #titulo id="titulo-rodada" tabindex="-1" class="text-lg font-medium">Sala encerrada</h2>
           <p class="mt-1 text-texto-suave">
             O moderador encerrou esta sala. O histórico das rodadas continua disponível.
           </p>

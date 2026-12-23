@@ -2,7 +2,7 @@
   <div class="flex-1 overflow-hidden border-borda bg-superficie sm:flex-none sm:rounded-2xl sm:border">
     <app-cabecalho-sala />
 
-    <main>
+    <main tabindex="-1">
       @switch (store.situacao()) {
         @case ('dentro') {
           <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 px-4 pt-6 sm:px-6">
@@ -29,7 +29,7 @@
         }
         @case ('erro') {
           <div class="px-6 py-16 text-center" role="alert">
-            <p class="mx-auto max-w-sm">{{ store.erro()?.mensagem }}</p>
+            <h1 class="mx-auto max-w-sm text-lg font-medium">{{ store.erro()?.mensagem }}</h1>
             <div class="mt-6 flex flex-wrap justify-center gap-3">
               @if (!store.erro()?.definitivo) {
                 <button appBotao type="button" (click)="store.tentarDeNovo()">Tentar de novo</button>

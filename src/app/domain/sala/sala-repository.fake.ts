@@ -1,7 +1,7 @@
 import { filter, map, Observable, startWith, Subject } from 'rxjs';
 import { CORES } from './cores';
 import { SalaEncerradaError, SalaNaoEncontradaError } from './sala-errors';
-import type { RodadaConcluida, SalaRepository } from './sala-repository';
+import type { ResultadoDaRodada, SalaRepository } from './sala-repository';
 import { Identificacao, Participante, Rodada, Sala } from './sala.model';
 
 interface Registro {
@@ -88,9 +88,9 @@ export class SalaRepositoryFake implements SalaRepository {
     this.alterar(codigo, ({ sala }) => (sala.pontuacaoFinal = pontuacaoFinal));
   }
 
-  async iniciarRodada(codigo: string, descricao: string, concluida: RodadaConcluida): Promise<void> {
+  async iniciarRodada(codigo: string, descricao: string, resultado: ResultadoDaRodada): Promise<void> {
     this.alterar(codigo, ({ sala, rodadas }) => {
-      rodadas.push({ ...concluida, encerradaEm: new Date() });
+      rodadas.push(arquivar(sala, resultado));
       Object.assign(sala, {
         descricao,
         status: 'votando',
@@ -101,9 +101,9 @@ export class SalaRepositoryFake implements SalaRepository {
     });
   }
 
-  async encerrar(codigo: string, concluida: RodadaConcluida | undefined): Promise<void> {
+  async encerrar(codigo: string, resultado: ResultadoDaRodada | undefined): Promise<void> {
     this.alterar(codigo, ({ sala, rodadas }) => {
-      if (concluida) rodadas.push({ ...concluida, encerradaEm: new Date() });
+      if (resultado) rodadas.push(arquivar(sala, resultado));
       sala.status = 'encerrada';
     });
   }
@@ -135,4 +135,8 @@ export class SalaRepositoryFake implements SalaRepository {
     if (!registro) throw new SalaNaoEncontradaError();
     return registro;
   }
+}
+
+function arquivar({ rodada, descricao, pontuacaoFinal }: Sala, { votos, sugestao }: ResultadoDaRodada): Rodada {
+  return { numero: rodada, descricao, pontuacaoFinal: pontuacaoFinal || sugestao, votos, encerradaEm: new Date() };
 }

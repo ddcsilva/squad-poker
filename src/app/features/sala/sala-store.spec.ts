@@ -87,6 +87,23 @@ describe('SalaStore', () => {
     ]);
   });
 
+  it('guarda a pontuação que o moderador acabou de digitar, mesmo com a conexão lenta', async () => {
+    await votarERevelar();
+    const gravar = repositorio.definirPontuacao.bind(repositorio);
+    vi.spyOn(repositorio, 'definirPontuacao').mockImplementation(async (codigo, pontuacao) => {
+      await new Promise(resolve => setTimeout(resolve, 20));
+      return gravar(codigo, pontuacao);
+    });
+
+    const pontuacao = ana.definirPontuacao('13');
+    expect(ana.ocupado()).toBe(false);
+    await Promise.all([pontuacao, ana.iniciarRodada('Recuperar senha')]);
+    await estavel();
+
+    expect(bruno.rodadas()).toMatchObject([{ numero: 1, pontuacaoFinal: '13' }]);
+    expect(bruno.pontuacao()).toBe('');
+  });
+
   it('votar de novo descarta os votos sem gerar histórico', async () => {
     await votarERevelar();
     await ana.votarDeNovo();

@@ -50,6 +50,16 @@ describe('Sala', () => {
     expect(tela.texto).toContain('1 de 2 votaram');
   });
 
+  it('leva o foco ao resultado quando a carta em foco sai da tela', async () => {
+    const { tela } = await abrirApp('bruno', `/sala/${CODIGO}`, repositorio);
+    tela.botao('8').focus();
+
+    await repositorio.revelar(CODIGO);
+    await estabilizar();
+
+    expect(document.activeElement?.textContent.trim()).toBe('Resultado da rodada 1');
+  });
+
   it('confirma antes de revelar com votos faltando, dizendo de quem', async () => {
     const { tela } = await abrirApp('ana', `/sala/${CODIGO}`, repositorio);
     await tela.clicar('5');
@@ -119,7 +129,7 @@ describe('Sala', () => {
 
   it('deixa ver o histórico de uma sala encerrada, mesmo sem ter participado', async () => {
     await repositorio.revelar(CODIGO);
-    await repositorio.encerrar(CODIGO, { numero: 1, descricao: 'Login com Google', pontuacaoFinal: '3', votos: [] });
+    await repositorio.encerrar(CODIGO, { votos: [], sugestao: '3' });
     const { tela } = await abrirApp('carla', `/sala/${CODIGO}/historico`, repositorio);
 
     expect(tela.texto).toContain('Rodadas concluídas');

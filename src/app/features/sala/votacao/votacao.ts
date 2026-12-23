@@ -1,6 +1,17 @@
-import { Component, computed, inject } from '@angular/core';
+import {
+  afterRenderEffect,
+  Component,
+  computed,
+  DOCUMENT,
+  ElementRef,
+  inject,
+  linkedSignal,
+  viewChild,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { cartaPorExtenso } from '@domain/sala/votacao';
+import { StatusSala } from '@domain/sala/sala.model';
+import { cartaPorExtenso, descreverApuracao } from '@domain/sala/votacao';
+import { recuperarFoco } from '@shared/foco/recuperar-foco';
 import { Botao } from '@shared/ui/botao/botao';
 import { Confirmacoes } from '@shared/ui/dialogo/confirmacoes';
 import { ControlesModeracao } from '../moderacao/controles-moderacao';
@@ -29,14 +40,46 @@ import { Baralho } from './baralho';
 export class Votacao {
   protected readonly store = inject(SalaStore);
   private readonly confirmacoes = inject(Confirmacoes);
+  private readonly titulo = viewChild<ElementRef<HTMLElement>>('titulo');
 
   protected readonly votaram = computed(() => this.store.votantes().length - this.store.faltamVotar().length);
+  protected readonly progresso = computed(() => {
+    const total = this.store.votantes().length;
+    return total && this.votaram() === total ? 'Todos votaram' : `${this.votaram()} de ${total} votaram`;
+  });
 
   protected readonly orientacao = computed(() => {
     if (this.store.eu()?.tipo !== 'participante') return 'Você acompanha como espectador';
     const voto = this.store.meuVoto();
     return voto ? `Seu voto: ${cartaPorExtenso(voto)}` : 'Escolha uma carta';
   });
+
+  /** Lido em voz alta pelos leitores de tela a cada mudança. */
+  protected readonly anuncio = computed(() => {
+    const sala = this.store.sala();
+    if (sala?.status === 'votando') return `Rodada ${sala.rodada}: ${this.progresso()}.`;
+    if (sala?.status === 'revelada' && this.store.votosCarregados()) {
+      return `Votos revelados. ${descreverApuracao(this.store.apuracao())}`;
+    }
+    return '';
+  });
+
+  /** As cartas só viram para quem acompanhou a votação. Quem volta do histórico já as encontra abertas. */
+  protected readonly revelando = linkedSignal<StatusSala | undefined, boolean>({
+    source: () => this.store.sala()?.status,
+    computation: (status, anterior) => status === 'revelada' && anterior?.source === 'votando',
+  });
+
+  constructor() {
+    // Cada fase da rodada tem o próprio título. Ao mudar de fase, a carta ou o botão em foco sai da tela.
+    const document = inject(DOCUMENT);
+    let anterior: HTMLElement | undefined;
+    afterRenderEffect(() => {
+      const atual = this.titulo()?.nativeElement;
+      if (anterior && atual) recuperarFoco(document, atual);
+      anterior = atual;
+    });
+  }
 
   protected async remover({ id, nome }: ParticipanteNaSala): Promise<void> {
     const confirmou = await this.confirmacoes.pedir({

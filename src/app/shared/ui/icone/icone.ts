@@ -19,6 +19,7 @@ const ICONES = {
   link: {
     traco: 'M13.8 10.2a4 4 0 00-5.6 0l-4 4a4 4 0 105.6 5.6l1.1-1.1m-.7-4.9a4 4 0 005.6 0l4-4a4 4 0 00-5.6-5.6l-1.1 1.1',
   },
+  lua: { traco: 'M20.4 15.4A9 9 0 018.6 3.6 9 9 0 1020.4 15.4z' },
   mais: { traco: 'M12 5v14m7-7H5' },
   olho: {
     traco:
@@ -28,6 +29,10 @@ const ICONES = {
     traco: 'M4 4v5h.6m15.3 2A8 8 0 004.6 9m0 0H9m11 11v-5h-.6m0 0a8 8 0 01-15.3-2m15.3 2H15',
   },
   sair: { traco: 'M17 16l4-4m0 0l-4-4m4 4H9m4 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1' },
+  sol: {
+    traco:
+      'M12 3v1m0 16v1m9-9h-1M4 12H3m15.4 6.4l-.7-.7M6.3 6.3l-.7-.7m12.8 0l-.7.7M6.3 17.7l-.7.7M16 12a4 4 0 11-8 0 4 4 0 018 0z',
+  },
   voltar: { traco: 'M15 19l-7-7 7-7' },
 } satisfies Record<string, { traco: string } | { cheio: string }>;
 

@@ -6,7 +6,7 @@ const LARGURA = 640;
 const MARGEM = 32;
 const ESCALA = 2;
 const COLUNAS = 4;
-const FONTE = 'system-ui, sans-serif';
+const FONTE = "'Rubik Variable', system-ui, sans-serif";
 
 const COR = {
   marca: '#3f51b5',
@@ -18,6 +18,8 @@ const COR = {
 };
 
 export async function baixarImagem(rodada: Rodada, sala: Sala): Promise<void> {
+  // O canvas não espera a fonte: sem isto, um texto ainda não usado na tela sairia em outra.
+  await document.fonts.load(`16px ${FONTE}`);
   const canvas = desenharRodada(rodada, sala.codigo);
   const imagem = await new Promise<Blob | null>(resolver => canvas.toBlob(resolver, 'image/png'));
   if (!imagem) throw new Error('O navegador não conseguiu gerar a imagem.');
