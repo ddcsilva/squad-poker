@@ -102,7 +102,7 @@ O projeto do Firebase precisa de uma preparação, feita uma vez:
 2. Entre na sua conta com `npx firebase login` e publique as regras com `npm run deploy:regras`. Repita este passo sempre que alterar `firestore.rules`, porque o GitHub Actions não as publica.
 3. No GitHub, cadastre os secrets `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_STORAGE_BUCKET`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_APP_ID` e `FIREBASE_SERVICE_ACCOUNT_SQUAD_POKER`.
 
-Para gerar o build de produção na sua máquina, copie `src/environments/environment.template.ts` para `environment.production.ts`, na mesma pasta, e preencha com os dados do seu projeto. Esse arquivo não vai para o git.
+Para gerar o build de produção na sua máquina, copie `src/environments/environment.template.ts` para `environment.production.ts`, na mesma pasta, e preencha com os dados do seu projeto. Esse arquivo não vai para o git. O `firebase deploy` faz esse build sozinho antes de publicar.
 
 ## 📄 Licença
 
