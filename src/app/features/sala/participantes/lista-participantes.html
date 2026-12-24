@@ -12,13 +12,15 @@
         <div class="min-w-0 flex-1">
           <p class="flex flex-wrap items-center gap-x-1.5">
             <span class="min-w-0 font-medium">{{ participante.nome }}</span>
-            @if (participante.id === meuId()) {
-              <span class="shrink-0 text-texto-suave">(você)</span>
-            }
-            @if (participante.dono) {
-              <app-icone nome="coroa" class="text-coroa" title="Moderador" />
-              <span class="sr-only">Moderador</span>
-            }
+            <span class="flex shrink-0 items-center gap-1.5">
+              @if (participante.id === meuId()) {
+                <span class="text-texto-suave">(você)</span>
+              }
+              @if (participante.dono) {
+                <app-icone nome="coroa" class="text-coroa" title="Moderador" />
+                <span class="sr-only">Moderador</span>
+              }
+            </span>
           </p>
           @if (participante.tipo === 'espectador') {
             <p class="flex items-center gap-1 text-xs text-texto-suave">
@@ -42,7 +44,7 @@
           <app-carta-poker
             class="carta-vira w-8 shrink-0"
             [style.--atraso]="atrasos().get(participante.id)"
-            [class.me-11]="podeRemover() && participante.dono"
+            [class.me-11.5]="podeRemover() && participante.dono"
             [valor]="valor"
             [compacta]="true"
             [destaque]="true" />

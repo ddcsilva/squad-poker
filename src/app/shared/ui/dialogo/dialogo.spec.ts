@@ -57,10 +57,17 @@ describe('Dialogo', () => {
       toJSON: () => ({}),
     });
 
-    dialogo.dispatchEvent(new MouseEvent('click', { clientX: 200, clientY: 200, bubbles: true }));
+    const arrastar = (inicio: number, fim: number) => {
+      dialogo.dispatchEvent(new MouseEvent('pointerdown', { clientX: inicio, clientY: inicio, bubbles: true }));
+      dialogo.dispatchEvent(new MouseEvent('click', { clientX: fim, clientY: fim, bubbles: true }));
+    };
+    arrastar(200, 200);
+    expect(dialogo.open).toBe(true);
+    // Selecionar um texto e soltar o mouse fora da janela não pode descartar o que foi digitado.
+    arrastar(200, 10);
     expect(dialogo.open).toBe(true);
 
-    dialogo.dispatchEvent(new MouseEvent('click', { clientX: 10, clientY: 10, bubbles: true }));
+    arrastar(10, 10);
     expect(dialogo.open).toBe(false);
     expect(fixture.componentInstance.respostas).toEqual(['']);
   });

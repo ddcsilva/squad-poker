@@ -45,6 +45,22 @@ test('o botão voltar percorre as páginas sem tirar a pessoa da sala', async ()
   await expect(ana.participantes).toHaveCount(1);
 });
 
+test('cada página abre no topo e o botão voltar devolve a posição da lista', async () => {
+  const { page } = ana;
+  await page.setViewportSize({ width: 390, height: 240 });
+  const rolagem = () => page.evaluate(() => Math.round(scrollY));
+  await page.getByRole('link', { name: /Login com Google/ }).scrollIntoViewIfNeeded();
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  const posicao = await rolagem();
+  expect(posicao).toBeGreaterThan(0);
+
+  await page.getByRole('link', { name: /Login com Google/ }).click();
+  await expect(page.getByRole('button', { name: 'Exportar imagem' })).toBeVisible();
+  await expect.poll(rolagem).toBe(0);
+  await page.goBack();
+  await expect.poll(rolagem).toBe(posicao);
+});
+
 async function baixar(page: Page, botao: string): Promise<{ nome: string; conteudo: Buffer }> {
   const [download] = await Promise.all([
     page.waitForEvent('download'),

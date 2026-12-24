@@ -135,6 +135,7 @@ export function gerarPdf(
 /** As fontes padrão do PDF só têm letras latinas: a carta de pausa vira texto e os demais emojis saem. */
 export function paraPdf(texto: string): string {
   return texto
+    .normalize('NFC')
     .replaceAll('☕', 'Café')
     .replace(/[^\u0020-\u007e\u00a0-\u00ff–—‘’“”•…€]/gu, '')
     .replace(/ {2,}/g, ' ')

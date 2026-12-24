@@ -1,4 +1,4 @@
-import { Component, computed, inject, injectAsync, input, linkedSignal, onIdle, signal } from '@angular/core';
+import { Component, computed, inject, Injector, input, linkedSignal, onIdle, signal } from '@angular/core';
 import { form, FormField, FormRoot, hidden, TreeValidationResult } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
 import { Armazenamento } from '@core/armazenamento/armazenamento';
@@ -36,7 +36,12 @@ export class Entrada {
   private readonly router = inject(Router);
   private readonly avisos = inject(Avisos);
   private readonly armazenamento = inject(Armazenamento);
-  private readonly acesso = injectAsync(() => import('./acesso-sala').then(m => m.AcessoSala), { prefetch: onIdle });
+  private readonly injector = inject(Injector);
+
+  protected readonly participacoes = [
+    { tipo: 'participante', nome: 'Participante', descricao: 'Vota nas rodadas', icone: 'cartas' },
+    { tipo: 'espectador', nome: 'Espectador', descricao: 'Só acompanha', icone: 'olho' },
+  ] as const;
 
   /** Código do convite, em /?sala=CODIGO. Presente, mesmo vazio, mostra a entrada em uma sala. */
   readonly sala = input<string>();
@@ -68,26 +73,45 @@ export class Entrada {
     { submission: { action: () => this.enviar(), onInvalid: focarPrimeiroErro } }
   );
 
+  constructor() {
+    // Adianta o download do Firebase. Se falhar, o envio tenta de novo.
+    onIdle()
+      .then(() => import('./acesso-sala'))
+      .catch(() => undefined);
+  }
+
   private async enviar(): Promise<TreeValidationResult> {
     const { nome, tipo, descricao, codigo } = this.dados();
     const pessoa = { nome: limparTexto(nome), tipo };
     this.armazenamento.gravar('nome', pessoa.nome);
     this.armazenamento.gravar('tipo', tipo);
 
+    // A pessoa pode trocar de aba durante a espera. Vale o que ela enviou.
+    const entrando = this.entrando();
+    let destino = normalizarCodigoSala(codigo);
     try {
-      const acesso = await this.acesso();
-      let destino = normalizarCodigoSala(codigo);
-      if (this.entrando()) await acesso.entrar(pessoa, destino);
+      const acesso = await this.carregarAcesso();
+      if (entrando) await acesso.entrar(pessoa, destino);
       else destino = await acesso.criar(pessoa, limparTexto(descricao));
-      await this.router.navigate(['/sala', destino]);
     } catch (erro) {
-      if (erro instanceof SalaNaoEncontradaError || erro instanceof SalaEncerradaError) {
+      if (erro instanceof SalaNaoEncontradaError) {
         return { kind: 'sala', message: erro.message, fieldTree: this.formulario.codigo };
       }
-      console.error(erro);
-      this.avisos.mostrar(mensagemDoErro(erro), { tipo: 'erro' });
+      // Na sala encerrada ninguém entra, mas quem tem o código vê o histórico.
+      if (!(erro instanceof SalaEncerradaError)) {
+        console.error(erro);
+        this.avisos.mostrar(mensagemDoErro(erro), { tipo: 'erro' });
+        return undefined;
+      }
     }
+    await this.router.navigate(['/sala', destino]);
     return undefined;
+  }
+
+  /** Importa a cada envio porque `injectAsync` guarda a primeira falha e a repete até recarregar a página. */
+  private async carregarAcesso() {
+    const { AcessoSala } = await import('./acesso-sala');
+    return this.injector.get(AcessoSala);
   }
 
   /** Quem já usou o app encontra o nome e o tipo de participação da última vez. */

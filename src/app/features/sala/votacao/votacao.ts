@@ -19,6 +19,7 @@ import { recuperarFoco } from '@shared/foco/recuperar-foco';
 import { Botao } from '@shared/ui/botao/botao';
 import { Dialogo } from '@shared/ui/dialogo/dialogo';
 import { Confirmacoes } from '@shared/ui/dialogo/confirmacoes';
+import { FalhaAoCarregar } from '@shared/ui/falha-ao-carregar/falha-ao-carregar';
 import { Icone } from '@shared/ui/icone/icone';
 import { ControlesModeracao } from '../moderacao/controles-moderacao';
 import { ListaParticipantes } from '../participantes/lista-participantes';
@@ -38,6 +39,7 @@ import { Baralho } from './baralho';
     Botao,
     ControlesModeracao,
     EditarPontuacao,
+    FalhaAoCarregar,
     Icone,
     ListaParticipantes,
     PontuacaoFinal,
@@ -136,10 +138,10 @@ export class Votacao {
     this.botaoPessoas()?.nativeElement.focus({ preventScroll: true });
   }
 
-  protected async remover({ id, nome }: ParticipanteNaSala): Promise<void> {
+  protected async remover({ id, nome, tipo }: ParticipanteNaSala): Promise<void> {
     const confirmou = await this.confirmacoes.pedir({
       titulo: `Remover ${nome}?`,
-      mensagem: 'O voto desta pessoa deixa de contar. Ela pode voltar com o convite.',
+      mensagem: `${tipo === 'participante' ? 'O voto desta pessoa deixa de contar. ' : ''}Ela pode voltar com o convite.`,
       confirmar: 'Remover',
       perigo: true,
     });

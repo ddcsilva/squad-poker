@@ -40,12 +40,14 @@
       <a
         class="grid min-h-11 place-items-center rounded-lg text-center text-sm font-medium text-texto-suave hover:text-marca-texto aria-[current]:text-marca-texto"
         routerLink="/"
+        scroll="manual"
         [attr.aria-current]="entrando() ? null : 'page'">
         Criar sala
       </a>
       <a
         class="grid min-h-11 place-items-center rounded-lg text-center text-sm font-medium text-texto-suave hover:text-marca-texto aria-[current]:text-marca-texto"
         routerLink="/"
+        scroll="manual"
         [queryParams]="{ sala: sala() ?? '' }"
         [attr.aria-current]="entrando() ? 'page' : null">
         Entrar em sala
@@ -62,20 +64,15 @@
       <fieldset>
         <legend class="mb-1.5 text-sm font-medium">Como você vai participar?</legend>
         <div class="grid grid-cols-2 gap-2.5">
-          <label
-            class="opcao cursor-pointer rounded-xl border border-borda text-center transition-colors hover:border-marca-texto/60 hover:bg-nevoa/40 has-checked:border-marca-texto has-checked:bg-nevoa has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-marca-texto">
-            <input class="sr-only" type="radio" value="participante" [formField]="formulario.tipo" />
-            <app-icone nome="cartas" class="text-lg text-marca-texto" />
-            <span class="block text-sm font-medium">Participante</span>
-            <span class="block text-xs text-texto-suave">Vota nas rodadas</span>
-          </label>
-          <label
-            class="opcao cursor-pointer rounded-xl border border-borda text-center transition-colors hover:border-marca-texto/60 hover:bg-nevoa/40 has-checked:border-marca-texto has-checked:bg-nevoa has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-marca-texto">
-            <input class="sr-only" type="radio" value="espectador" [formField]="formulario.tipo" />
-            <app-icone nome="olho" class="text-lg text-marca-texto" />
-            <span class="block text-sm font-medium">Espectador</span>
-            <span class="block text-xs text-texto-suave">Só acompanha</span>
-          </label>
+          @for (opcao of participacoes; track opcao.tipo) {
+            <label
+              class="opcao cursor-pointer rounded-xl border border-borda text-center transition-colors hover:border-marca-texto/60 hover:bg-nevoa/40 has-checked:border-marca-texto has-checked:bg-nevoa has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-marca-texto">
+              <input class="sr-only" type="radio" [value]="opcao.tipo" [formField]="formulario.tipo" />
+              <app-icone [nome]="opcao.icone" class="text-lg text-marca-texto" />
+              <span class="block text-sm font-medium">{{ opcao.nome }}</span>
+              <span class="block text-xs text-texto-suave">{{ opcao.descricao }}</span>
+            </label>
+          }
         </div>
       </fieldset>
 

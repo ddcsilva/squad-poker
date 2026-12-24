@@ -9,7 +9,6 @@
   [attr.autocomplete]="preenchimento()"
   [attr.autocapitalize]="autocapitalize()"
   [attr.spellcheck]="spellcheck()"
-  [attr.maxlength]="maxlength()"
   [attr.aria-invalid]="erro() ? true : null"
   [attr.aria-describedby]="erro() ? id + '-erro' : null"
   (input)="value.set(entrada.value)" />

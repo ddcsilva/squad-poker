@@ -23,6 +23,8 @@
   --color-perigo: light-dark(#b3261e, #c5362d);
   --color-perigo-forte: light-dark(#93201a, #a92c24);
   --color-perigo-texto: light-dark(#b3261e, #ff9f97);
+  --color-alerta-suave: light-dark(#fff4d6, #44371e);
+  --color-alerta-texto: light-dark(#794500, #ffe2a0);
   --color-coroa: light-dark(#b7791f, #f0c35e);
 
   --font-sans: 'Rubik Variable', system-ui, sans-serif;
@@ -76,7 +78,7 @@
     text-wrap: balance;
   }
 
-  button:not(:disabled) {
+  button:not(:disabled, [aria-disabled='true']) {
     cursor: pointer;
   }
 

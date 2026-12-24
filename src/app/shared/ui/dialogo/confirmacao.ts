@@ -13,7 +13,7 @@ import { Dialogo } from './dialogo';
     @if (confirmacoes.pergunta(); as pergunta) {
       <app-dialogo #dialogo [titulo]="pergunta.titulo" (fechou)="confirmacoes.responder($event === 'sim')">
         <p class="text-texto-suave">{{ pergunta.mensagem }}</p>
-        <div class="mt-6 flex flex-wrap justify-end gap-3">
+        <div class="mt-6 flex flex-wrap justify-end gap-3 max-sm:[&>button]:grow">
           <button type="button" appBotao="secundario" (click)="dialogo.fechar()">Cancelar</button>
           <button type="button" [appBotao]="pergunta.perigo ? 'perigo' : 'primario'" (click)="dialogo.fechar('sim')">
             {{ pergunta.confirmar }}

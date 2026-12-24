@@ -1,4 +1,4 @@
-import { Service } from '@angular/core';
+import { DestroyRef, inject, Service } from '@angular/core';
 
 const PREFIXO = 'squad-poker:';
 
@@ -39,6 +39,15 @@ export class Armazenamento {
     } catch {
       // Sem armazenamento, a preferência só vale nesta visita.
     }
+  }
+
+  /** Avisa quando outra aba muda a preferência. Chamar em um contexto de injeção. */
+  acompanharOutrasAbas(chave: string, aoMudar: (valor: string | undefined) => void): void {
+    const sincronizar = ({ key, newValue }: StorageEvent) => {
+      if (key === PREFIXO + chave) aoMudar(newValue ?? undefined);
+    };
+    window.addEventListener('storage', sincronizar);
+    inject(DestroyRef).onDestroy(() => window.removeEventListener('storage', sincronizar));
   }
 
   remover(chave: string): void {

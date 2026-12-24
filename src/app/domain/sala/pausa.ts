@@ -1,7 +1,8 @@
 import { OperacaoInvalidaError } from './sala-errors';
 
 export type DuracaoPausa = 5 | 10 | 15;
-export type DecisaoPausa = 0 | DuracaoPausa | 'encerrar';
+/** A duração aprova o pedido. */
+export type DecisaoPausa = DuracaoPausa | 'recusar' | 'encerrar';
 
 /** A tentativa identifica um grupo de pedidos da mesma votação, sem identificar pessoas. */
 export interface RegistroPausa {
@@ -44,6 +45,6 @@ export function decidirPausa(atual: RegistroPausa | undefined, tentativa: number
     throw new OperacaoInvalidaError('A pausa mudou. Confira a rodada atual.');
   }
   if (decisao === 'encerrar') return { estado: 'encerrada' } as const;
-  if (!decisao) return { estado: 'recusada' } as const;
+  if (decisao === 'recusar') return { estado: 'recusada' } as const;
   return { estado: 'ativa', minutos: decisao } as const;
 }

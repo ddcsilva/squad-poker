@@ -62,8 +62,7 @@
           @if (erro()) {
             <p class="mt-2 text-perigo-texto">{{ erro() }}</p>
           } @else if (foraDoBaralho()) {
-            <p
-              class="mt-2 flex items-start gap-1.5 rounded-lg bg-[light-dark(#fff4d6,#44371e)] p-2 text-xs text-[light-dark(#794500,#ffe2a0)]">
+            <p class="mt-2 flex items-start gap-1.5 rounded-lg bg-alerta-suave p-2 text-xs text-alerta-texto">
               <app-icone nome="info" /> Esta pontuação não faz parte do baralho. Você pode utilizá-la mesmo assim.
             </p>
           }

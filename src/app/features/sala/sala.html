@@ -1,11 +1,13 @@
 <a
   href="#conteudo-principal"
+  (click)="$event.preventDefault(); conteudo.focus()"
   class="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-20 focus:rounded-lg focus:bg-marca focus:px-4 focus:py-2 focus:font-medium focus:text-white focus:shadow-lg">
   Pular para o conteúdo
 </a>
 
 <app-cabecalho-sala />
 <main
+  #conteudo
   id="conteudo-principal"
   tabindex="-1"
   class="mx-auto flex w-full max-w-[96rem] flex-1 flex-col px-4 md:px-6 lg:px-10">
@@ -19,28 +21,21 @@
         <nav
           class="flex shrink-0 items-center gap-1 text-sm font-medium text-texto-suave md:rounded-xl md:border md:border-borda md:bg-superficie md:p-1 [@media(max-height:30rem)]:border-0 [@media(max-height:30rem)]:bg-transparent [@media(max-height:30rem)]:p-0"
           aria-label="Páginas da sala">
-          <a
-            class="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg hover:text-marca-texto aria-[current]:bg-nevoa aria-[current]:text-marca-texto max-md:aria-[current]:hidden md:min-h-10 md:px-4"
-            routerLink="./"
-            routerLinkActive
-            ariaCurrentWhenActive="page"
-            [routerLinkActiveOptions]="{ exact: true }"
-            title="Votação atual">
-            <app-icone nome="cartas" />
-            <span class="max-md:sr-only">Votação atual</span>
-          </a>
-          <a
-            class="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg hover:text-marca-texto aria-[current]:bg-nevoa aria-[current]:text-marca-texto max-md:aria-[current]:hidden md:min-h-10 md:px-4"
-            routerLink="historico"
-            routerLinkActive
-            ariaCurrentWhenActive="page"
-            title="Histórico">
-            <app-icone nome="historico" />
-            <span class="max-md:sr-only">Histórico</span>
-            @if (store.rodadas().length) {
-              <span class="text-xs tabular-nums">{{ store.rodadas().length }}</span>
-            }
-          </a>
+          @for (pagina of paginas; track pagina.rota) {
+            <a
+              class="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg hover:text-marca-texto aria-[current]:bg-nevoa aria-[current]:text-marca-texto max-md:aria-[current]:hidden md:min-h-10 md:px-4"
+              [routerLink]="pagina.rota"
+              routerLinkActive
+              ariaCurrentWhenActive="page"
+              [routerLinkActiveOptions]="{ exact: pagina.exata }"
+              [title]="pagina.nome">
+              <app-icone [nome]="pagina.icone" />
+              <span class="max-md:sr-only">{{ pagina.nome }}</span>
+              @if (pagina.rota === 'historico' && store.rodadas().length) {
+                <span class="text-xs tabular-nums">{{ store.rodadas().length }}</span>
+              }
+            </a>
+          }
         </nav>
       </div>
       <router-outlet />

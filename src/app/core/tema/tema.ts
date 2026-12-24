@@ -13,7 +13,7 @@ export class Tema {
   private readonly document = inject(DOCUMENT);
 
   private readonly doSistema = signal<NomeTema>('claro');
-  private readonly escolhido = signal(this.lerEscolha());
+  private readonly escolhido = signal(comoTema(this.armazenamento.ler('tema')));
 
   readonly atual = computed(() => this.escolhido() ?? this.doSistema());
 
@@ -23,6 +23,8 @@ export class Tema {
     acompanhar();
     sistemaEscuro.addEventListener('change', acompanhar);
     inject(DestroyRef).onDestroy(() => sistemaEscuro.removeEventListener('change', acompanhar));
+
+    this.armazenamento.acompanharOutrasAbas('tema', valor => this.escolhido.set(comoTema(valor)));
 
     effect(() => {
       // index.html aplica o mesmo atributo antes da primeira pintura.
@@ -43,9 +45,8 @@ export class Tema {
     if (escolhido) this.armazenamento.gravar('tema', escolhido);
     else this.armazenamento.remover('tema');
   }
+}
 
-  private lerEscolha(): NomeTema | undefined {
-    const gravado = this.armazenamento.ler('tema');
-    return gravado === 'claro' || gravado === 'escuro' ? gravado : undefined;
-  }
+function comoTema(valor: string | undefined): NomeTema | undefined {
+  return valor === 'claro' || valor === 'escuro' ? valor : undefined;
 }

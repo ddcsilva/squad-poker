@@ -17,8 +17,16 @@
     { "src": "icons/icon-maskable-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Criar sala", "url": "/" },
-    { "name": "Entrar em sala", "url": "/?sala=" }
+    {
+      "name": "Criar sala",
+      "url": "/",
+      "icons": [{ "src": "icons/icon-192x192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Entrar em sala",
+      "url": "/?sala=",
+      "icons": [{ "src": "icons/icon-192x192.png", "sizes": "192x192", "type": "image/png" }]
+    }
   ],
   "screenshots": [
     {

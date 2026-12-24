@@ -40,7 +40,8 @@ export class CabecalhoSala {
       this.avisos.mostrar(
         this.encerrada()
           ? 'Link da sala copiado. O histórico continua disponível.'
-          : 'Convite copiado. Envie o link para o time.'
+          : 'Convite copiado. Envie o link para o time.',
+        { tipo: 'sucesso' }
       );
     } catch {
       this.avisos.mostrar(`O navegador não deixou copiar. O convite é ${link}`, { duracao: 0 });
@@ -52,7 +53,8 @@ export class CabecalhoSala {
   }
 
   private confirmarSaida(): Promise<boolean> | boolean {
-    if (!this.store.eu() || this.store.sala()?.status === 'encerrada') return true;
+    const eu = this.store.eu();
+    if (!eu || this.encerrada()) return true;
     return this.confirmacoes.pedir(
       this.store.souDono()
         ? {
@@ -63,7 +65,7 @@ export class CabecalhoSala {
           }
         : {
             titulo: 'Sair da sala?',
-            mensagem: 'Seu voto nesta rodada deixa de contar. Você pode voltar com o mesmo convite.',
+            mensagem: `${eu.tipo === 'participante' ? 'Seu voto nesta rodada deixa de contar. ' : ''}Você pode voltar com o mesmo convite.`,
             confirmar: 'Sair',
           }
     );

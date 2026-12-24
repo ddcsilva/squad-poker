@@ -106,6 +106,35 @@ describe('Sala', () => {
     expect(tela.texto).toContain('Consenso do time');
   });
 
+  it('não fala em voto ao confirmar a saída ou a remoção de um espectador', async () => {
+    await repositorio.entrar(CODIGO, { id: 'elisa', nome: 'Elisa', tipo: 'espectador' });
+    const { tela } = await abrirApp('ana', `/sala/${CODIGO}`, repositorio);
+    const confirmacoes = TestBed.inject(Confirmacoes);
+    await tela.clicar('Remover Elisa');
+    expect(confirmacoes.pergunta()?.mensagem).toBe('Ela pode voltar com o convite.');
+    await tela.clicar('Remover Bruno');
+    expect(confirmacoes.pergunta()?.mensagem).toContain('O voto desta pessoa deixa de contar.');
+
+    TestBed.resetTestingModule();
+    const elisa = await abrirApp('elisa', `/sala/${CODIGO}`, repositorio);
+    await elisa.tela.clicar('Sair');
+    expect(TestBed.inject(Confirmacoes).pergunta()?.mensagem).toBe('Você pode voltar com o mesmo convite.');
+  });
+
+  it('mantém o foco na carta enquanto o baralho está bloqueado', async () => {
+    const { tela } = await abrirApp('bruno', `/sala/${CODIGO}`, repositorio);
+    const carta = tela.botao('8');
+    carta.focus();
+    await repositorio.pedirPausa(CODIGO, 1, 'bruno', 1);
+    await estabilizar();
+
+    expect(carta.getAttribute('aria-disabled')).toBe('true');
+    expect(carta.disabled).toBe(false);
+    expect(document.activeElement).toBe(carta);
+    await tela.clicar('8');
+    expect(carta.getAttribute('aria-pressed')).toBe('false');
+  });
+
   it('exibe selo de consenso quando duas ou mais pessoas votam igual', async () => {
     const { tela } = await abrirVotacaoRevelada();
     expect(tela.texto).toContain('Consenso do time');

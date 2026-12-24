@@ -1,9 +1,9 @@
-import { DestroyRef, inject, Service, signal } from '@angular/core';
+import { DestroyRef, DOCUMENT, inject, Service, signal } from '@angular/core';
 
 export interface Aviso {
   id: number;
   texto: string;
-  tipo: 'info' | 'erro';
+  tipo: 'info' | 'sucesso' | 'erro';
   acao?: { rotulo: string; executar: () => void };
 }
 
@@ -23,6 +23,7 @@ interface Temporizador {
 /** Mensagens curtas que aparecem sobre a tela e somem sozinhas. */
 @Service()
 export class Avisos {
+  private readonly document = inject(DOCUMENT);
   private readonly lista = signal<readonly Aviso[]>([]);
   private readonly temporizadores = new Map<number, Temporizador>();
   private proximoId = 0;
@@ -30,7 +31,17 @@ export class Avisos {
   readonly visiveis = this.lista.asReadonly();
 
   constructor() {
+    // Quem está em outra aba só lê o aviso quando volta.
+    const acompanharVisibilidade = () => {
+      for (const id of this.temporizadores.keys()) {
+        if (this.document.hidden) this.pausar(id);
+        else this.retomar(id);
+      }
+    };
+    this.document.addEventListener('visibilitychange', acompanharVisibilidade);
+
     inject(DestroyRef).onDestroy(() => {
+      this.document.removeEventListener('visibilitychange', acompanharVisibilidade);
       for (const registro of this.temporizadores.values()) clearTimeout(registro.timer);
       this.temporizadores.clear();
     });
@@ -67,7 +78,7 @@ export class Avisos {
   }
 
   private agendar(id: number, duracao: number): void {
-    const timer = setTimeout(() => this.fechar(id), duracao);
+    const timer = this.document.hidden ? undefined : setTimeout(() => this.fechar(id), duracao);
     this.temporizadores.set(id, { timer, restante: duracao, iniciadoEm: Date.now() });
   }
 

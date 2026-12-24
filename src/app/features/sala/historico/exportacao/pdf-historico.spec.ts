@@ -15,6 +15,7 @@ describe('PDF do histórico', () => {
   it.each([
     ['☕', 'Café'],
     ['João 🚀 Conceição', 'João Conceição'],
+    ['Joa\u0303o', 'João'],
     ['Resposta em <200ms – “rápida”', 'Resposta em <200ms – “rápida”'],
   ])('escreve %s como %s', (texto, esperado) => {
     expect(paraPdf(texto)).toBe(esperado);

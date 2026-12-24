@@ -4,12 +4,12 @@
       #botaoCarta
       type="button"
       class="rounded-[10px]"
-      [title]="carta.significado"
-      [disabled]="bloqueado()"
+      [attr.title]="carta.dica"
+      [attr.aria-disabled]="bloqueado() || null"
       [attr.aria-label]="carta.significado"
       [attr.aria-pressed]="carta.valor === '☕' ? null : carta.valor === escolhida()"
       (keydown)="moverFoco($event, $index)"
-      (click)="escolher.emit(carta.valor)">
+      (click)="aoClicar(carta.valor)">
       <app-carta-poker [valor]="carta.valor" [selecionada]="carta.valor === escolhida()" />
     </button>
   }

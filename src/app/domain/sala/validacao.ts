@@ -9,9 +9,9 @@ export const LIMITES = {
   justificativa: 200,
 } as const;
 
-/** Tira espaços das pontas e repetidos. O Angular já escapa o texto ao exibir, então nada mais é removido. */
+/** Une letras e acentos separados e tira espaços das pontas e repetidos. O Angular já escapa o texto ao exibir, então nada mais é removido. */
 export function limparTexto(texto: string): string {
-  return texto.trim().replace(/\s+/g, ' ');
+  return texto.normalize('NFC').trim().replace(/\s+/g, ' ');
 }
 
 /** Devolve a mensagem de erro, ou undefined quando o nome é válido. */

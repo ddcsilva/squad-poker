@@ -53,6 +53,20 @@ describe('Tema', () => {
     expect(tema.atual()).toBe('escuro');
   });
 
+  it('acompanha a escolha feita em outra aba', () => {
+    simularSistema(false);
+    const tema = abrirTema();
+    const avisar = (key: string | null, newValue: string | null) =>
+      window.dispatchEvent(new StorageEvent('storage', { key, newValue }));
+
+    avisar('squad-poker:nome', 'escuro');
+    expect(tema.atual()).toBe('claro');
+    avisar('squad-poker:tema', 'escuro');
+    expect(tema.atual()).toBe('escuro');
+    avisar('squad-poker:tema', null);
+    expect(tema.atual()).toBe('claro');
+  });
+
   it('volta a acompanhar o sistema quando a escolha coincide com ele', () => {
     const mudarSistema = simularSistema(false);
     const tema = abrirTema();

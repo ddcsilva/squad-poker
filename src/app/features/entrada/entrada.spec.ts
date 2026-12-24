@@ -73,6 +73,19 @@ describe('Entrada', () => {
     expect(tela.campo('Código da sala').getAttribute('aria-invalid')).toBe('true');
   });
 
+  it('abre o histórico de uma sala já encerrada em vez de só recusar a entrada', async () => {
+    const repositorio = await salaDaAna();
+    await repositorio.encerrar(CODIGO, undefined);
+    const { tela } = await abrirApp('bruno', `/?sala=${CODIGO}`, repositorio);
+
+    await tela.preencher('Seu nome', 'Bruno');
+    await tela.clicar('Entrar na sala');
+
+    expect(TestBed.inject(Router).url).toBe(`/sala/${CODIGO}`);
+    expect(tela.texto).toContain('Sala encerrada');
+    expect(tela.texto).toContain('Ver histórico');
+  });
+
   it('lembra o nome e o tipo de participação', async () => {
     localStorage.setItem('squad-poker:nome', 'Davi');
     localStorage.setItem('squad-poker:tipo', 'espectador');

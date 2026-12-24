@@ -1,14 +1,4 @@
-import {
-  afterNextRender,
-  Component,
-  DestroyRef,
-  DOCUMENT,
-  ElementRef,
-  inject,
-  input,
-  output,
-  viewChild,
-} from '@angular/core';
+import { afterNextRender, Component, DOCUMENT, ElementRef, inject, input, output, viewChild } from '@angular/core';
 import { recuperarFoco } from '../../foco/recuperar-foco';
 
 let sequencia = 0;
@@ -19,6 +9,8 @@ let sequencia = 0;
  */
 @Component({
   selector: 'app-dialogo',
+  // Sem caixa própria, para não ocupar um espaço vazio no layout de quem abre a janela.
+  host: { class: 'contents' },
   template: `
     <dialog
       #dialogo
@@ -44,16 +36,10 @@ export class Dialogo {
   private readonly dialogo = viewChild.required<ElementRef<HTMLDialogElement>>('dialogo');
 
   constructor() {
-    const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
       const dialogo = this.dialogo().nativeElement;
       dialogo.showModal();
-      // Fallback para navegadores que ainda não reconhecem closedby.
-      if ('closedBy' in dialogo) return;
-      const elemento = dialogo as HTMLDialogElement;
-      const aoClicar = (evento: MouseEvent) => this.aoClicarNoFundo(evento);
-      elemento.addEventListener('click', aoClicar);
-      destroyRef.onDestroy(() => elemento.removeEventListener('click', aoClicar));
+      if (!('closedBy' in dialogo)) this.fecharAoClicarNoFundo(dialogo);
     });
   }
 
@@ -65,14 +51,14 @@ export class Dialogo {
     if (this.bloqueado()) evento.preventDefault();
   }
 
-  private aoClicarNoFundo(evento: MouseEvent): void {
-    if (this.bloqueado()) return;
-    const dialogo = this.dialogo().nativeElement;
-    if (evento.target !== dialogo || (evento.clientX === 0 && evento.clientY === 0)) return;
-
-    const { left, right, top, bottom } = dialogo.getBoundingClientRect();
-    const fora = evento.clientX < left || evento.clientX > right || evento.clientY < top || evento.clientY > bottom;
-    if (fora) this.fechar();
+  /** Para navegadores que ainda não reconhecem closedby. */
+  private fecharAoClicarNoFundo(dialogo: HTMLDialogElement): void {
+    // Selecionar um texto e soltar o mouse fora da janela também gera um clique no fundo.
+    let pressionouNoFundo = false;
+    dialogo.addEventListener('pointerdown', evento => (pressionouNoFundo = noFundo(dialogo, evento)));
+    dialogo.addEventListener('click', evento => {
+      if (pressionouNoFundo && noFundo(dialogo, evento) && !this.bloqueado()) this.fechar();
+    });
   }
 
   protected aoFechar(resposta: string): void {
@@ -80,4 +66,10 @@ export class Dialogo {
     recuperarFoco(this.document);
     this.fechou.emit(resposta);
   }
+}
+
+/** O fundo faz parte do elemento <dialog>, mas fica fora do retângulo da janela. */
+function noFundo(dialogo: HTMLDialogElement, { target, clientX, clientY }: MouseEvent): boolean {
+  const { left, right, top, bottom } = dialogo.getBoundingClientRect();
+  return target === dialogo && (clientX < left || clientX > right || clientY < top || clientY > bottom);
 }

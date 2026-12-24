@@ -127,6 +127,16 @@ test('dá para moderar uma rodada inteira só com o teclado', async ({ pessoa })
   await expect(page.getByRole('heading', { name: 'Sala encerrada' })).toBeFocused();
 });
 
+test('o atalho para o conteúdo leva o foco ao conteúdo sem sair da sala', async ({ pessoa }) => {
+  const ana = await pessoa('Ana');
+  const codigo = await ana.criarSala();
+  const atalho = ana.page.getByRole('link', { name: 'Pular para o conteúdo' });
+  await atalho.focus();
+  await ana.page.keyboard.press('Enter');
+  await expect(ana.page.getByRole('main')).toBeFocused();
+  await expect(ana.page).toHaveURL(`/sala/${codigo}`);
+});
+
 test('o tema escolhido vale na hora e nas próximas visitas', async ({ pessoa }) => {
   const { page } = await pessoa('Ana', { colorScheme: 'light' });
   await page.goto('/');
@@ -244,9 +254,13 @@ test('painel no celular mantém o voto em segredo e devolve o foco ao fechar', a
   await bruno.votar('13');
   await expect(page.getByText('1 de 2 votaram', { exact: true })).toBeVisible();
   const abrir = page.getByRole('button', { name: 'Pessoas (2)' });
+  const baralho = page.getByLabel('Escolha seu voto');
+  const lugar = await baralho.boundingBox();
   await abrir.focus();
   await page.keyboard.press('Enter');
   await expect(ana.dialogo).toBeVisible();
+  // A janela fica sobre a página, sem empurrar o que está atrás.
+  expect(await baralho.boundingBox()).toEqual(lugar);
   await expect(ana.participantes.filter({ hasText: 'Bruno' })).toContainText('Votou');
   await expect(ana.dialogo.getByRole('img', { name: '13' })).toHaveCount(0);
   await conferir(page, 'painel de pessoas');

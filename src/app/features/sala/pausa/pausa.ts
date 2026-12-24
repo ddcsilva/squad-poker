@@ -70,13 +70,12 @@ export class Pausa {
     });
   }
 
-  protected async responder(tentativa: number, acao: DecisaoPausa | undefined): Promise<void> {
-    if (acao === undefined || this.store.ocupado()) return;
+  protected async responder(tentativa: number, decisao: DecisaoPausa | undefined): Promise<void> {
+    if (!decisao || this.store.ocupado()) return;
     const etapa = this.etapa();
     this.falha.set('');
     try {
-      if (acao === 'encerrar') await this.store.encerrarPausa(tentativa);
-      else await this.store.decidirPausa(tentativa, acao);
+      await this.store.responderPausa(tentativa, decisao);
     } catch (erro) {
       if (this.etapa() === etapa) this.falha.set(mensagemDoErro(erro));
     }

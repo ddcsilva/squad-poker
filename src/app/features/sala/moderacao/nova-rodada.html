@@ -19,7 +19,7 @@
     @if (falha()) {
       <p class="mt-3 text-perigo-texto" role="alert">{{ falha() }}</p>
     }
-    <div class="mt-6 flex flex-wrap justify-end gap-3 max-[380px]:flex-col max-[380px]:[&>button]:w-full">
+    <div class="mt-6 flex flex-wrap justify-end gap-3 max-sm:[&>button]:grow">
       <button appBotao="secundario" type="button" [disabled]="formulario().submitting()" (click)="dialogo.fechar()">
         Cancelar
       </button>

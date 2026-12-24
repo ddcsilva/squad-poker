@@ -13,14 +13,8 @@ export class SomPausa {
   readonly bloqueado = signal(false);
 
   constructor() {
-    const sincronizar = (evento: StorageEvent) => {
-      if (evento.key === 'squad-poker:' + PREFERENCIA) this.ligado.set(evento.newValue !== 'off');
-    };
-    window.addEventListener('storage', sincronizar);
-    inject(DestroyRef).onDestroy(() => {
-      window.removeEventListener('storage', sincronizar);
-      void this.contexto?.close().catch(() => undefined);
-    });
+    this.memoria.acompanharOutrasAbas(PREFERENCIA, valor => this.ligado.set(valor !== 'off'));
+    inject(DestroyRef).onDestroy(() => void this.contexto?.close().catch(() => undefined));
   }
 
   preparar(): void {

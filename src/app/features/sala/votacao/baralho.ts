@@ -10,11 +10,19 @@ import { CartaPoker } from '@shared/ui/carta-poker/carta-poker';
 })
 export class Baralho {
   readonly escolhida = input<string>();
+  /** Como em Botao, a carta recusa o voto mas continua em foco. */
   readonly bloqueado = input(false);
   readonly escolher = output<string>();
 
-  protected readonly cartas = CARTAS.map(valor => ({ valor, significado: significadoDaCarta(valor) }));
+  protected readonly cartas = CARTAS.map(valor => {
+    const significado = significadoDaCarta(valor);
+    return { valor, significado, dica: significado === valor ? null : significado };
+  });
   private readonly botoes = viewChildren<ElementRef<HTMLButtonElement>>('botaoCarta');
+
+  protected aoClicar(valor: string): void {
+    if (!this.bloqueado()) this.escolher.emit(valor);
+  }
 
   /** Navegação opcional pelas setas sem mudar a ordem natural do Tab. */
   protected moverFoco(evento: KeyboardEvent, indice: number): void {

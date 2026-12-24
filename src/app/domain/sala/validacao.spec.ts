@@ -17,6 +17,10 @@ describe('validação', () => {
     }
   );
 
+  it('une a letra ao acento quando o texto colado os traz separados', () => {
+    expect(limparTexto('Joa\u0303o')).toBe('Jo\u00e3o');
+  });
+
   it('conta o tamanho da descrição sem os espaços das pontas', () => {
     expect(validarDescricao('  a  ')).toEqual(expect.any(String));
     expect(validarDescricao('x'.repeat(201))).toEqual(expect.any(String));

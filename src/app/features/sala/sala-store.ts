@@ -2,7 +2,7 @@ import { computed, effect, inject, linkedSignal, Resource, resource, Service, Si
 import { rxResource } from '@angular/core/rxjs-interop';
 import { mensagemDoErro } from '@core/erros/erro-amigavel';
 import { Sessao } from '@core/sessao/sessao';
-import { DecisaoPausa, DuracaoPausa } from '@domain/sala/pausa';
+import { DecisaoPausa } from '@domain/sala/pausa';
 import { prepararEdicao } from '@domain/sala/pontuacao';
 import { codigoSalaValido } from '@domain/sala/codigo-sala';
 import { OperacaoInvalidaError, SalaNaoEncontradaError } from '@domain/sala/sala-errors';
@@ -11,7 +11,7 @@ import { Participante, Sala, VotoDaRodada } from '@domain/sala/sala.model';
 import { apurar } from '@domain/sala/votacao';
 import { Avisos } from '@shared/ui/avisos/avisos';
 import { scan, throwError } from 'rxjs';
-import { acompanharPausa } from './pausa-rodada';
+import { acompanharPausa } from './pausa/acompanhar-pausa';
 
 export interface ParticipanteNaSala extends Participante {
   dono: boolean;
@@ -300,15 +300,7 @@ export class SalaStore {
     });
   }
 
-  decidirPausa(tentativa: number, minutos: 0 | DuracaoPausa): Promise<void> {
-    return this.responderPausa(tentativa, minutos);
-  }
-
-  encerrarPausa(tentativa: number): Promise<void> {
-    return this.responderPausa(tentativa, 'encerrar');
-  }
-
-  private async responderPausa(tentativa: number, decisao: DecisaoPausa): Promise<void> {
+  async responderPausa(tentativa: number, decisao: DecisaoPausa): Promise<void> {
     const votacao = this.votacao();
     const pausa = this.pausa();
     const estado = decisao === 'encerrar' ? 'ativa' : 'pendente';

@@ -26,18 +26,18 @@ button {
 }
 /* A área de toque fica parada, mesmo quando a face da carta sobe. */
 @media (hover: hover) {
-  button:enabled:hover app-carta-poker {
+  button:not([aria-disabled='true']):hover app-carta-poker {
     border-color: var(--color-marca-texto);
     box-shadow: var(--shadow-md);
   }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  button:enabled:hover app-carta-poker {
+  button:not([aria-disabled='true']):hover app-carta-poker {
     translate: 0 -4px;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  button:enabled:active app-carta-poker {
+  button:not([aria-disabled='true']):active app-carta-poker {
     scale: 0.97;
   }
 }

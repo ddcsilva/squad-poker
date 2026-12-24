@@ -22,6 +22,11 @@ export class Sala {
 
   protected readonly store = inject(SalaStore);
   protected readonly conexao = inject(Conexao);
+  protected readonly paginas = [
+    { rota: './', nome: 'Votação atual', icone: 'cartas', exata: true },
+    // Continua marcada ao abrir uma rodada.
+    { rota: 'historico', nome: 'Histórico', icone: 'historico', exata: false },
+  ] as const;
   private readonly router = inject(Router);
   private readonly avisos = inject(Avisos);
 

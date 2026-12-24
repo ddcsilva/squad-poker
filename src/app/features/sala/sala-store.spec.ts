@@ -66,14 +66,14 @@ describe('SalaStore', () => {
     expect(bruno.meuVoto()).toBe('8');
     expect(ana.meuVoto()).toBe('13');
     expect(await ana.revelar()).toBe(false);
-    await expect(bruno.decidirPausa(1, 10)).rejects.toThrow();
-    await ana.decidirPausa(1, 10);
+    await expect(bruno.responderPausa(1, 10)).rejects.toThrow();
+    await ana.responderPausa(1, 10);
     await estavel();
     expect(bruno.pausa()).toMatchObject({ estado: 'ativa', minutos: 10 });
     expect(ana.baralhoBloqueado()).toBe(true);
     await ana.votar('8');
-    await expect(bruno.encerrarPausa(1)).rejects.toThrow();
-    await ana.encerrarPausa(1);
+    await expect(bruno.responderPausa(1, 'encerrar')).rejects.toThrow();
+    await ana.responderPausa(1, 'encerrar');
     await estavel();
     expect(bruno.pausa()).toBeUndefined();
     expect(bruno.sala()?.ciclo).toBe(1);
@@ -89,14 +89,14 @@ describe('SalaStore', () => {
     expect(ana.pausa()?.total).toBe(1);
     expect(bruno.aguardandoPausa()).toBe(true);
     expect(aba.aguardandoPausa()).toBe(true);
-    await ana.decidirPausa(1, 0);
+    await ana.responderPausa(1, 'recusar');
     await estavel();
     expect(aba.baralhoBloqueado()).toBe(false);
     await bruno.votar('☕');
     await estavel();
-    await expect(ana.decidirPausa(1, 5)).rejects.toThrow();
+    await expect(ana.responderPausa(1, 5)).rejects.toThrow();
     expect(ana.pausa()).toMatchObject({ tentativa: 2, estado: 'pendente', total: 1 });
-    await ana.decidirPausa(2, 0);
+    await ana.responderPausa(2, 'recusar');
     await estavel();
   });
 
